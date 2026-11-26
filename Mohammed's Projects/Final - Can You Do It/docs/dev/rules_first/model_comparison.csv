@@ -1,0 +1,2 @@
+model,test_set,quant,threads,run,rows,accuracy_pct,refusal_accuracy_pct,avg_response_s,peak_memory_mb,load_s,first_call_s,machine
+rules+qwen,dev,Q4_K_M,4,1,17,76.5,25.0,0.1176,843,0.81,0.52,arm64 Darwin

@@ -23,6 +23,7 @@ comes from someone else.
 | [`MT2 - The Impenetrable Safe/`](./MT2%20-%20The%20Impenetrable%20Safe) | The Impenetrable Safe (MT2) | A box that unlocks when a PyTorch CNN counts the right 3-number finger code on a webcam, with an Arduino UNO Q swinging the latch through a Cytron Maker Drive |
 | [`HW8 - Silly Walks Simulated/`](./HW8%20-%20Silly%20Walks%20Simulated) | Silly Walks Simulated (HW8) | A wheel-less LEGO Double Motor robot with brick legs, exported from Onshape to a MuJoCo model and checked against the real robot (in progress: MJLab training next) |
 | [`HW9 - Behavior Cloning Navigation/`](./HW9%20-%20Behavior%20Cloning%20Navigation) | Behavior Cloning Navigation (HW9) | A wearable that guides someone to Nolop without GPS: a step counter and a waist gyro on an Arduino UNO Q feed a behavior-cloned lookup-table policy, and the board serves the phone page for recording, navigating and corrections (in progress: setup) |
+| [`Final - Can You Do It/`](./Final%20-%20Can%20You%20Do%20It) | Can You Do It (Final) | A desk pet on an Arduino UNO Q: an LED-matrix face and an IMU, controlled over MQTT through a fixed skill whitelist fed by a small local LLM (llama.cpp, grammar-constrained), compared with a no-AI baseline (in progress: simulated on the laptop, board next) |
 
 ## Setup
 
@@ -67,6 +68,12 @@ Behavior Cloning Navigation's training uses numpy and matplotlib:
 
 ```
 pip install -r "Mohammed's Projects/HW9 - Behavior Cloning Navigation/training/requirements.txt"
+```
+
+Can You Do It (the final project) uses paho-mqtt over websockets and llama-cpp-python, which compiles during install (built CPU-only like the board; its model files are downloaded separately, see that README):
+
+```
+CMAKE_ARGS="-DGGML_METAL=OFF -DGGML_BLAS=OFF" pip install -r "Mohammed's Projects/Final - Can You Do It/requirements.txt"
 ```
 
 The `ArduinoApps` in Door-to-door Service, the `unoq_scoreboard` app in A Little

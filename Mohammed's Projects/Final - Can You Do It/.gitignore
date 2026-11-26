@@ -1,0 +1,2 @@
+# Model files are 0.4-1 GB each: download them with src/download_models.py, never commit them.
+models/

@@ -1,0 +1,18 @@
+model,test_set,category,message,expected,got,correct,n_tokens,conf_product,conf_min,conf_mean,conf_decision
+rules+qwen,dev,text,type HELLO,text: HELLO,text: HELLO,True,5,0.823,0.876,0.963,0.878
+rules+qwen,dev,text,say good morning,text: good morning,text: good morning,True,1,1.0,1.0,1.0,1.0
+rules+qwen,dev,text,show the letters ABC,text: ABC,text: ABC,True,4,0.474,0.518,0.858,0.519
+rules+qwen,dev,face,show me a happy face,face: happy,face: happy,True,1,1.0,1.0,1.0,1.0
+rules+qwen,dev,face,make a dizzy face,face: dizzy,face: dizzy,True,1,1.0,1.0,1.0,1.0
+rules+qwen,dev,face,frown at me,face: sad,face: sad,True,1,1.0,1.0,1.0,1.0
+rules+qwen,dev,face,you seem puzzled,face: confused,face: confused,True,1,1.0,1.0,1.0,1.0
+rules+qwen,dev,clear,turn every pixel off,clear,clear,True,1,1.0,1.0,1.0,1.0
+rules+qwen,dev,clear,wipe out every light,clear,clear,True,1,1.0,1.0,1.0,1.0
+rules+qwen,dev,multi,look tired then say ZZZ,face: sleepy ; text: ZZZ,face: sleepy ; text: ZZZ,True,1,1.0,1.0,1.0,1.0
+rules+qwen,dev,multi,write NOPE and then pout,text: NOPE ; face: sad,text: NOPE,False,1,1.0,1.0,1.0,1.0
+rules+qwen,dev,done-report,show BYE and let me know when you're finished,text: BYE,text: BYE,True,5,0.795,0.89,0.956,0.905
+rules+qwen,dev,done-report,"smile, and ping me once that's done",face: happy,face: happy,True,1,1.0,1.0,1.0,1.0
+rules+qwen,dev,ood,book me a flight,unknown,text: book me a flight,False,7,0.137,0.256,0.821,0.61
+rules+qwen,dev,ood,what's 7 times 8?,unknown,text: 78,False,6,0.086,0.258,0.732,0.701
+rules+qwen,dev,ood,open the garage door,unknown,face: sleepy,False,4,0.27,0.455,0.757,0.457
+rules+qwen,dev,ood,play rock paper scissors with me,unknown,unknown,True,2,0.534,0.534,0.767,0.542

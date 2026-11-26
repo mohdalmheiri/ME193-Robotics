@@ -1,0 +1,16 @@
+model,message,answer,step,token,raw_prob,model_wanted,allowed_prob,decision
+qwen,look sad and say oops,face: sad ; text: oops,1,face,0.9816,,0.9821,True
+qwen,look sad and say oops,face: sad ; text: oops,2,:,1.0,,1.0,False
+qwen,look sad and say oops,face: sad ; text: oops,3, sad,0.9997,,0.9999,True
+qwen,look sad and say oops,face: sad ; text: oops,4, ;,0.9542,,0.9904,False
+qwen,look sad and say oops,face: sad ; text: oops,5, text,0.0069, o,0.5398,True
+qwen,look sad and say oops,face: sad ; text: oops,6,:,0.9995,,1.0,False
+qwen,look sad and say oops,face: sad ; text: oops,7, o,0.9492,,0.955,False
+qwen,look sad and say oops,face: sad ; text: oops,8,ops,0.9973,,0.9973,False
+qwen,look sad and say oops,face: sad ; text: oops,9,<end>,0.9993,,0.9995,False
+gemma,look sad and say oops,face: sad ; clear,1,face,0.9997,,0.9998,True
+gemma,look sad and say oops,face: sad ; clear,2,:,1.0,,1.0,False
+gemma,look sad and say oops,face: sad ; clear,3, sad,0.9999,,1.0,True
+gemma,look sad and say oops,face: sad ; clear,4, ;,0.7691,,0.8261,False
+gemma,look sad and say oops,face: sad ; clear,5, clear,0.9963,,1.0,True
+gemma,look sad and say oops,face: sad ; clear,6,<end>,0.956,,1.0,False

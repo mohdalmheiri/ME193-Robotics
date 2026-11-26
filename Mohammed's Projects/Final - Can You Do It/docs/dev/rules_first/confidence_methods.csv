@@ -1,0 +1,5 @@
+model,test_set,method,separation_auc,mean_conf_right_1step,mean_conf_right_2step,mean_conf_wrong,low,high,acted_right_pct,acted_wrong_pct,asked_pct,refused_right_answer_pct,refused_other_pct
+rules+qwen,dev,product,0.844,0.917,1.0,0.373,0.2,0.5,64.7,5.9,11.8,0.0,17.6
+rules+qwen,dev,min,0.844,0.935,1.0,0.492,0.2,0.5,70.6,5.9,17.6,0.0,5.9
+rules+qwen,dev,mean,0.844,0.98,1.0,0.827,0.2,0.5,70.6,23.5,0.0,0.0,5.9
+rules+qwen,dev,decision,0.802,0.937,1.0,0.692,0.2,0.5,70.6,17.6,5.9,0.0,5.9

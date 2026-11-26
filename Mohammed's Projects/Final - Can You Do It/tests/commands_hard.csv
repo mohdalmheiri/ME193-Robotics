@@ -1,0 +1,16 @@
+message,expected,category
+spell out ROBOT on your screen,text: ROBOT,text
+put up a sign that reads OPEN,text: OPEN,text
+make the score 3-1 visible,text: 3-1,text
+you look like you need a nap,face: sleepy,face
+act like you just got great news,face: happy,face
+look like you have no idea what I just said,face: confused,face
+hide your face,clear,clear
+make all your lights go out,clear,clear
+leave your screen empty,clear,clear
+flash GOOD NIGHT and then nod off,text: GOOD NIGHT ; face: sleepy,multi (trap)
+"get rid of everything on screen, then beam at me",clear ; face: happy,multi
+"act like the room is whirling around you, then spell out WOW",face: dizzy ; text: WOW,multi
+set an alarm for 7am,unknown,ood
+draw a heart for me,unknown,ood
+send an email to my professor,unknown,ood

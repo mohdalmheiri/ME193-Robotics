@@ -1,0 +1,9 @@
+paho-mqtt==2.1.0          # MQTT client; its websockets transport is built in (pet.py, tests/send_command.py)
+numpy==2.5.3              # softmax for the confidence (llm.py); llama-cpp-python needs it too
+certifi>=2026.7.22        # HTTPS certificates for download_models.py on python.org's macOS Python
+# The language model step (only needed for --llm and tests/evaluate.py).
+# There is no prebuilt version on PyPI, so pip compiles it (a few minutes;
+# needs the Xcode command-line tools on a Mac). Install it CPU-only, like the
+# board, with:
+#   CMAKE_ARGS="-DGGML_METAL=OFF -DGGML_BLAS=OFF" pip install -r requirements.txt
+llama-cpp-python==0.3.38

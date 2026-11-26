@@ -1,0 +1,9 @@
+model,test_set,method,separation_auc,mean_conf_right_1step,mean_conf_right_2step,mean_conf_wrong,low,high,acted_right_pct,acted_wrong_pct,asked_pct,refused_right_answer_pct,refused_other_pct
+qwen,dev,product,0.937,0.676,,0.214,0.2,0.5,29.4,5.9,29.4,0.0,35.3
+qwen,dev,min,0.921,0.714,,0.321,0.2,0.5,35.3,5.9,41.2,0.0,17.6
+qwen,dev,mean,0.921,0.922,,0.774,0.2,0.5,41.2,52.9,0.0,0.0,5.9
+qwen,dev,decision,0.921,0.859,,0.572,0.2,0.5,41.2,29.4,23.5,0.0,5.9
+gemma,dev,product,0.788,0.951,,0.576,0.2,0.5,23.5,47.1,5.9,0.0,23.5
+gemma,dev,min,0.808,0.965,,0.6,0.2,0.5,23.5,52.9,0.0,0.0,23.5
+gemma,dev,mean,0.788,0.987,,0.875,0.2,0.5,23.5,76.5,0.0,0.0,0.0
+gemma,dev,decision,0.769,0.995,,0.916,0.2,0.5,23.5,76.5,0.0,0.0,0.0

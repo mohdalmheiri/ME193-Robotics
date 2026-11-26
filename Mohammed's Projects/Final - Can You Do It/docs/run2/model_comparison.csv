@@ -1,0 +1,19 @@
+model,test_set,quant,threads,run,rows,accuracy_pct,refusal_accuracy_pct,avg_response_s,peak_memory_mb,load_s,first_call_s,machine
+rules,main,,,1,30,90.0,100.0,0.0,34,0.0,0.0,arm64 Darwin
+rules,main,,,2,30,90.0,100.0,0.0,34,0.0,0.0,arm64 Darwin
+rules,main,,,3,30,90.0,100.0,0.0,34,0.0,0.0,arm64 Darwin
+rules,hard,,,1,15,20.0,100.0,0.0,34,0.0,0.0,arm64 Darwin
+rules,hard,,,2,15,20.0,100.0,0.0,34,0.0,0.0,arm64 Darwin
+rules,hard,,,3,15,20.0,100.0,0.0,34,0.0,0.0,arm64 Darwin
+qwen,main,Q4_K_M,4,1,30,46.7,40.0,0.2,908,0.61,0.52,arm64 Darwin
+qwen,main,Q4_K_M,4,2,30,46.7,40.0,0.1945,908,0.61,0.52,arm64 Darwin
+qwen,main,Q4_K_M,4,3,30,46.7,40.0,0.1962,908,0.61,0.52,arm64 Darwin
+qwen,hard,Q4_K_M,4,1,15,26.7,0.0,0.2344,908,0.61,0.52,arm64 Darwin
+qwen,hard,Q4_K_M,4,2,15,26.7,0.0,0.2344,908,0.61,0.52,arm64 Darwin
+qwen,hard,Q4_K_M,4,3,15,26.7,0.0,0.235,908,0.61,0.52,arm64 Darwin
+gemma,main,Q4_K_M,4,1,30,26.7,20.0,0.3696,1693,1.1,0.25,arm64 Darwin
+gemma,main,Q4_K_M,4,2,30,26.7,20.0,0.3804,1693,1.1,0.25,arm64 Darwin
+gemma,main,Q4_K_M,4,3,30,26.7,20.0,0.3818,1693,1.1,0.25,arm64 Darwin
+gemma,hard,Q4_K_M,4,1,15,20.0,33.3,0.352,1693,1.1,0.25,arm64 Darwin
+gemma,hard,Q4_K_M,4,2,15,20.0,33.3,0.3515,1693,1.1,0.25,arm64 Darwin
+gemma,hard,Q4_K_M,4,3,15,20.0,33.3,0.3511,1693,1.1,0.25,arm64 Darwin

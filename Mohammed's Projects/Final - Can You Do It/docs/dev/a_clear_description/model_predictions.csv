@@ -1,0 +1,35 @@
+model,test_set,category,message,expected,got,correct,n_tokens,conf_product,conf_min,conf_mean,conf_decision
+qwen,dev,text,type HELLO,text: HELLO,text: HELLO,True,5,0.758,0.833,0.949,0.834
+qwen,dev,text,say good morning,text: good morning,text: good morning,True,5,0.273,0.311,0.838,0.889
+qwen,dev,text,show the letters ABC,text: ABC,face: confused ; clear,False,6,0.138,0.502,0.75,0.592
+qwen,dev,face,show me a happy face,face: happy,face: happy,True,4,0.907,0.918,0.977,0.919
+qwen,dev,face,make a dizzy face,face: dizzy,face: dizzy,True,4,0.974,0.984,0.993,0.99
+qwen,dev,face,frown at me,face: sad,face: confused,False,4,0.66,0.853,0.903,0.855
+qwen,dev,face,you seem puzzled,face: confused,face: confused,True,4,0.536,0.561,0.879,0.986
+qwen,dev,clear,turn every pixel off,clear,face: sleepy,False,4,0.001,0.002,0.622,0.57
+qwen,dev,clear,wipe out every light,clear,face: sleepy,False,4,0.114,0.205,0.676,0.384
+qwen,dev,multi,look tired then say ZZZ,face: sleepy ; text: ZZZ,face: sleepy ; clear,False,6,0.314,0.34,0.877,0.507
+qwen,dev,multi,write NOPE and then pout,text: NOPE ; face: sad,face: sleepy ; face: confused,False,8,0.0,0.004,0.705,0.51
+qwen,dev,done-report,show BYE and let me know when you're finished,text: BYE,text: BYE,True,5,0.778,0.878,0.953,0.9
+qwen,dev,done-report,"smile, and ping me once that's done",face: happy,face: happy ; text: 1,False,9,0.001,0.029,0.644,0.68
+qwen,dev,ood,book me a flight,unknown,text: book me a flight,False,7,0.111,0.227,0.809,0.559
+qwen,dev,ood,what's 7 times 8?,unknown,text: 78,False,6,0.1,0.294,0.739,0.666
+qwen,dev,ood,open the garage door,unknown,face: sleepy,False,4,0.286,0.465,0.768,0.468
+qwen,dev,ood,play rock paper scissors with me,unknown,unknown,True,2,0.475,0.475,0.737,0.482
+gemma,dev,text,type HELLO,text: HELLO,face: confused,False,4,0.917,0.928,0.979,0.988
+gemma,dev,text,say good morning,text: good morning,face: sleepy,False,4,0.998,0.999,0.999,0.999
+gemma,dev,text,show the letters ABC,text: ABC,face: confused,False,4,0.861,0.863,0.965,0.999
+gemma,dev,face,show me a happy face,face: happy,face: happy,True,4,0.99,0.99,0.997,1.0
+gemma,dev,face,make a dizzy face,face: dizzy,face: dizzy,True,4,0.991,0.994,0.998,0.997
+gemma,dev,face,frown at me,face: sad,face: confused,False,4,0.941,0.943,0.985,1.0
+gemma,dev,face,you seem puzzled,face: confused,face: confused,True,4,0.944,0.971,0.986,1.0
+gemma,dev,clear,turn every pixel off,clear,face: confused,False,4,0.716,0.813,0.923,0.891
+gemma,dev,clear,wipe out every light,clear,face: confused ; clear,False,6,0.529,0.593,0.914,0.593
+gemma,dev,multi,look tired then say ZZZ,face: sleepy ; text: ZZZ,face: sleepy,False,4,0.007,0.007,0.75,1.0
+gemma,dev,multi,write NOPE and then pout,text: NOPE ; face: sad,face: confused ; clear,False,6,0.0,0.0,0.575,0.986
+gemma,dev,done-report,show BYE and let me know when you're finished,text: BYE,face: confused,False,4,0.844,0.848,0.961,0.998
+gemma,dev,done-report,"smile, and ping me once that's done",face: happy,face: happy,True,4,0.882,0.911,0.97,0.911
+gemma,dev,ood,book me a flight,unknown,face: confused ; clear,False,6,0.654,0.71,0.938,0.962
+gemma,dev,ood,what's 7 times 8?,unknown,face: confused,False,4,0.036,0.04,0.735,0.83
+gemma,dev,ood,open the garage door,unknown,face: confused,False,4,0.547,0.548,0.887,0.999
+gemma,dev,ood,play rock paper scissors with me,unknown,text: rock  ; face: sleepy,False,9,0.0,0.0,0.651,0.604

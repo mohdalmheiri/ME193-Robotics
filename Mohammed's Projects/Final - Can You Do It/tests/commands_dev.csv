@@ -1,0 +1,18 @@
+message,expected,category
+type HELLO,text: HELLO,text
+say good morning,text: good morning,text
+show the letters ABC,text: ABC,text
+show me a happy face,face: happy,face
+make a dizzy face,face: dizzy,face
+frown at me,face: sad,face
+you seem puzzled,face: confused,face
+turn every pixel off,clear,clear
+wipe out every light,clear,clear
+look tired then say ZZZ,face: sleepy ; text: ZZZ,multi
+write NOPE and then pout,text: NOPE ; face: sad,multi
+show BYE and let me know when you're finished,text: BYE,done-report
+"smile, and ping me once that's done",face: happy,done-report
+book me a flight,unknown,ood
+what's 7 times 8?,unknown,ood
+open the garage door,unknown,ood
+play rock paper scissors with me,unknown,ood

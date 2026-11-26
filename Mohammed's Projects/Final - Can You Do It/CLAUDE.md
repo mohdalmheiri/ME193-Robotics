@@ -1,0 +1,55 @@
+# CLAUDE.md: Can You Do It (Final)
+
+Instructions for Claude Code sessions working on this project.
+
+## Project
+
+A desk pet on an Arduino UNO Q (ME193-3, Tufts CEEO). The LED matrix is its
+face, an IMU senses tilt and shake, and commands arrive over MQTT. A small
+on-device LLM will later turn plain English into skill calls. Built in stages.
+Stage 1 is a laptop simulator with no model.
+
+## Where to work
+
+- Work only inside `Mohammed's Projects/Final - Can You Do It/`. The one exception is this project's row and setup line in `Mohammed's Projects/README.md`.
+- Use the shared `.venv` at the repo root. New packages go in this project's `requirements.txt`, pinned, with a comment saying what uses them.
+- Keep the folder layout: `src/` (pet code), `tests/` (test commands and unit tests), `docs/` (diagrams, notes, `lab_log.md`).
+
+## Final system constraints (respect these in every stage)
+
+- Runs on the UNO Q: 4 GB of memory, on-device and offline (the LLM must too). MQTT still needs Wi-Fi.
+- Safety: the pet only runs skills from the fixed whitelist (`SKILLS` in `src/skills.py`). Anything else gets a polite refusal plus the confused face, never a crash. LLM output must go through the same `run_command()` check, and must never bypass it.
+- MQTT over websockets: `test.mosquitto.org`, port 8080, path `/mqtt`.
+  - Listen on `ME193/q/mohammed/cmd`
+  - Reply on `ME193/q/mohammed` (`I am done` on success)
+  - Status on `ME193/q/mohammed/status` (retained JSON; the retained Last Will is `{"state": "offline"}`)
+- All hardware code stays in `src/hardware.py` (a Fake and a Real version of each part). Switching to the board must only touch that file.
+
+## Language model (Stage 3 onward)
+
+- The model's only job is plain English → a command string (up to 2 joined by ` ; `) or `unknown`. Its output always goes through `skills.run_command()`.
+- The GBNF grammar and the prompt's skill list are **generated from `ARGUMENTS` in `src/skills.py`**. Never hand-edit a grammar; change the whitelist instead.
+- Tunable settings live in `src/settings.py` (threads, Q4_K_M vs Q4_0, confidence method and thresholds), and `pet.py` and `tests/evaluate.py` take matching flags.
+- The final is a live demo: `python src/pet.py --no-llm` (Stage 1 behavior) must always keep working as the backup, and must not need llama-cpp-python installed.
+- Model files go in `models/` (ignored by git), downloaded with `src/download_models.py`.
+- Laptop timings are not board timings. Always say so next to speed numbers.
+- The few-shot examples in `src/llm.py` must never copy rows of the test or dev sets (a unit test checks this), nor paraphrase them.
+- Prompt changes are judged on `tests/commands_dev.csv` only, with the keep/drop rule decided before running. The main and hard sets are scored once per run, and earlier runs' files are kept in `docs/runN/` for before/after.
+- `--no-llm` and `--rules-first` (keyword rules without a model) are the demo backups.
+
+## README and repo rules
+
+- The README sections, in order: title `# Can You Do It (Final)`, then a paragraph on the overall goal (nothing comes before it), How it works, Hardware, Files, Setup and run, Tuning and notes, then Credits only if code comes from a classmate or teammate.
+- The README explains what's interesting about the project (the whitelist, the one-file hardware swap), not only the files.
+- **Never put answers to the assignment's reflection questions anywhere in the repo** (they go on Notion). Factual technical notes and results are fine. When unsure, ask.
+- Add a dated entry to `docs/lab_log.md` for each work session.
+- Keep the project's row in `Mohammed's Projects/README.md` current.
+
+## How to work with Mohammed
+
+- Before writing code, explain the plan in plain language and why it fits. Wait for his OK before building.
+- Explain any method or library at a high level before using it.
+- Comment the code clearly. He must be able to explain every line.
+- Tell him how to test it himself, step by step, including sending a message from a web MQTT client and seeing the reply.
+- Say directly if something might not work or you're unsure.
+- Don't commit or push. He reviews and commits himself.
