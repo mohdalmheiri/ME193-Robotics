@@ -1,0 +1,5 @@
+paho-mqtt==2.1.0      # MQTT over websockets; same version as the laptop and HW7's board app
+numpy==2.5.1          # language-model confidence (llm.py); the version HW7's Step Recorder
+                      # installed and ran on this board (HW7 - How Many Steps/uno_q/python/requirements.txt)
+# llama-cpp-python is NOT listed yet: until it's proven to install on the board
+# (docs/board_day.md, step 3), a failed install would stop the whole app from starting.

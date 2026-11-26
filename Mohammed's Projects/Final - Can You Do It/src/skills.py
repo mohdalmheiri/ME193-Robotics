@@ -42,9 +42,14 @@ class Action:
     frames:   (frame, seconds) pairs to play now, in order.
     new_mood: the face to keep showing afterwards ("blank" = all off).
               None means "go back to whatever face was showing before".
+    special:  something only pet.py can do, because it needs the live sensor
+              or mood: "report_imu", "report_mood" or "reset_yaw". The skill
+              itself stays a pure function (easy to test); pet.py fills in
+              the live numbers when it plays the Action.
     """
     frames: list = field(default_factory=list)
     new_mood: str | None = None
+    special: str | None = None
 
 
 class Refusal(Exception):
@@ -76,11 +81,29 @@ def skill_clear(argument):
     return Action(new_mood="blank")
 
 
+def skill_report_imu(argument):
+    """report_imu  replies with the pet's tilt (pitch, roll) and turn (yaw)."""
+    return Action(special="report_imu")
+
+
+def skill_report_mood(argument):
+    """report_mood  replies with how the pet feels."""
+    return Action(special="report_mood")
+
+
+def skill_reset_yaw(argument):
+    """reset_yaw  makes the pet's current direction the new "0 degrees"."""
+    return Action(special="reset_yaw")
+
+
 # THE WHITELIST: skill name -> function. Nothing outside this dict can run.
 SKILLS = {
     "text": skill_text,
     "face": skill_face,
     "clear": skill_clear,
+    "report_imu": skill_report_imu,
+    "report_mood": skill_report_mood,
+    "reset_yaw": skill_reset_yaw,
 }
 
 # What argument each skill takes. The model's grammar and prompt are built
@@ -92,11 +115,33 @@ ARGUMENTS = {
     "text": "words",
     "face": list(FACES),
     "clear": None,
+    "report_imu": None,
+    "report_mood": None,
+    "reset_yaw": None,
 }
 assert set(ARGUMENTS) == set(SKILLS), "every skill needs an ARGUMENTS entry"
 
+# One line per skill for the model's prompt (the first three are worded
+# exactly as before the IMU skills were added)
+DESCRIPTIONS = {
+    "text": f"show up to {MAX_TEXT_CHARS} characters of text",
+    "face": f"show a face: {', '.join(FACES)}",
+    "clear": "turn the face off",
+    "report_imu": "report how the pet is tilted and turned",
+    "report_mood": "say how the pet feels",
+    "reset_yaw": "make the current direction 0 degrees",
+}
+assert set(DESCRIPTIONS) == set(SKILLS), "every skill needs a description"
+
+# Skills the language model may NOT choose (not in its grammar or prompt).
+# reset_yaw is only reachable by typing it or through the keyword rules: a
+# misunderstood message should never silently reset the pet's direction.
+HIDDEN_FROM_MODEL = {"reset_yaw"}
+MODEL_ARGUMENTS = {k: v for k, v in ARGUMENTS.items() if k not in HIDDEN_FROM_MODEL}
+
 # What the pet says it can do, used in refusals
-CAN_DO = f"I can show text, make a face ({', '.join(FACES)}) or clear my face."
+CAN_DO = (f"I can show text, make a face ({', '.join(FACES)}), clear my face, "
+          "or tell you my tilt or my mood.")
 
 
 # ---------------------------------------------------------------------------

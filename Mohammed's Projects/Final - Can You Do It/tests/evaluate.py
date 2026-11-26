@@ -53,8 +53,11 @@ TEST_SETS = {
     # Development set: prompt changes are judged on this set ONLY, so the main
     # and hard sets stay a fair test. Not run unless asked for (--sets dev).
     "dev": os.path.join(HERE, "commands_dev.csv"),
+    # The IMU skills (added 2026-11-26), kept apart from the earlier sets
+    "imu": os.path.join(HERE, "commands_imu.csv"),
+    "imu_dev": os.path.join(HERE, "commands_imu_dev.csv"),     # judging prompt changes only
 }
-DEFAULT_SETS = ["main", "hard"]
+DEFAULT_SETS = ["main", "hard", "imu"]
 DOCS = os.path.join(PROJECT, "docs")
 WARMUP_MESSAGE = "say hello to the class"            # not in either test set
 THRESHOLDS = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
@@ -93,15 +96,16 @@ def peak_memory_mb():
 # ---------------------------------------------------------------------------
 # Worker: runs ONE translator in its own process (so its memory is its own)
 # ---------------------------------------------------------------------------
-def worker(name, quant, threads, runs, test_sets):
+def worker(name, quant, threads, runs, test_sets, server=False):
     import baseline
     if name == "rules":
         translate = lambda m: (baseline.translate(m), None)   # rules have no token probabilities
         load_s = first_call_s = 0.0
     else:
-        from llm import Translator
+        from llm import ServerTranslator, Translator
         rules_first = name.startswith("rules+")              # e.g. "rules+qwen"
-        model = Translator(name.removeprefix("rules+"), quant=quant, n_threads=threads)
+        backend = ServerTranslator if server else Translator  # --server: llama-server instead
+        model = backend(name.removeprefix("rules+"), quant=quant, n_threads=threads)
         load_s = model.load_seconds
         first_call_s = model.translate(WARMUP_MESSAGE)[2]
         model_only = lambda m: model.translate(m)[:2]         # (command, token probabilities)
@@ -132,6 +136,8 @@ def worker(name, quant, threads, runs, test_sets):
                                                 "correct": is_correct(got, row["expected"])})
             mine["runs"].append({"run": run, "times": times, "answers": [a[0] for a in answers]})
         results["sets"][test_set] = mine
+    if name != "rules" and hasattr(model, "close"):
+        model.close()                                # stop llama-server, if one was started
     results.update(load_s=load_s, first_call_s=first_call_s, peak_mb=peak_memory_mb())
     print(json.dumps(results))                   # the parent reads this last line
 
@@ -140,7 +146,7 @@ def run_worker(name, args):
     """Start a fresh Python process for one translator and read its results."""
     cmd = [sys.executable, os.path.abspath(__file__), "--worker", name,
            "--quant", args.quant, "--threads", str(args.threads), "--runs", str(args.runs),
-           "--sets", *args.sets]
+           "--sets", *args.sets] + (["--server"] if args.server else [])
     out = subprocess.run(cmd, capture_output=True, text=True)
     if out.returncode != 0:
         sys.exit(f"{name} failed:\n{out.stderr[-2000:]}")
@@ -262,11 +268,14 @@ def main():
     parser.add_argument("--low", type=float, default=settings.LOW_THRESHOLD)
     parser.add_argument("--high", type=float, default=settings.HIGH_THRESHOLD)
     parser.add_argument("--out", default=DOCS, help="folder for the results files (default: docs/)")
+    parser.add_argument("--server", action="store_true",
+                        help="run the models through llama-server (the board fallback) "
+                             "instead of llama-cpp-python. Peak memory then misses the server process.")
     parser.add_argument("--worker", help=argparse.SUPPRESS)   # internal: run one translator
     args = parser.parse_args()
 
     if args.worker:
-        worker(args.worker, args.quant, args.threads, args.runs, args.sets)
+        worker(args.worker, args.quant, args.threads, args.runs, args.sets, args.server)
         return
 
     machine = f"{platform.machine()} {platform.system()}"

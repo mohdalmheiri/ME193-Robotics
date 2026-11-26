@@ -66,3 +66,61 @@ def model_url(name, quant=QUANT):
     repo = MODELS[name]["repo"]
     filename = MODELS[name]["files"][quant]
     return f"https://huggingface.co/{repo}/resolve/main/{filename}"
+
+
+# ---------------------------------------------------------------------------
+# Motion sensor (src/imu.py). Shake numbers measured on the HW6 recordings
+# (biggest shake per 0.1 s): Standing median 14 mg, max 128 mg; Walking median
+# 404 mg; Running median 1058 mg. RE-MEASURE ON THE REAL PET (docs/board_day.md):
+# shaking a box by hand isn't the same as a sensor worn while running.
+# ---------------------------------------------------------------------------
+SHAKE_MG = 300.0            # a 0.1 s check counts as shaky above this (mg)
+SHAKE_MIN_CHECKS = 5        # "shaking" = at least this many shaky checks in the last 10 (1 s)
+DIZZY_RISE_PER_S = 0.5      # dizziness added per second of shaking (0 = calm, 1 = max)
+DIZZY_HALF_LIFE_S = 10.0    # dizziness halves every this many seconds
+DIZZY_ON = 0.5              # dizzy face from this level...
+DIZZY_OFF = 0.15            # ...until it falls below this one (about 17 s after a short shake)
+GYRO_WEIGHT = 0.98          # complementary filter: share of gyro vs gravity for pitch/roll
+BIAS_SECONDS = 2.0          # gyro averaged this long at startup, while still
+BIAS_MAX_GYRO_DPS = 20.0    # "still" during calibration: every gyro axis below this...
+BIAS_MAX_ACCEL_ERROR_G = 0.1  # ...and total acceleration within this of 1 g
+IMU_POLL_SECONDS = 0.1      # new readings are fetched this often (like MT2)
+# Where the readings are fetched:
+#   "step"    inside Pet.step(), on the main thread, between messages. This is how
+#             HW6 used the Bridge (Bridge.call only from the main loop). While a
+#             model call or a scroll is running nothing is fetched, but the sketch
+#             buffers up to 20 s of readings, and they're all processed afterwards.
+#   "thread"  a background thread, 10 times a second, even while a command runs.
+#             Smoother, but calls the Bridge from a second thread: try it on the board.
+IMU_READ_MODE = "step"
+
+# Recordings the laptop's FakeIMU replays (real sensor data from HW6). The
+# default "desk scenario": still, then a shake, then still again, looping.
+HW6_RAW = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..",
+                       "HW6 - Gait Identifier", "data", "raw")
+REPLAY_SCENARIO = [         # (recording, start second, how many seconds)
+    (os.path.join(HW6_RAW, "Mohammed_Standing_20261021_011929.csv"), 0, 30),
+    (os.path.join(HW6_RAW, "Mohammed_Running_20261021_005452.csv"), 2, 6),
+    (os.path.join(HW6_RAW, "Mohammed_Standing_20261021_021140.csv"), 0, 60),
+]
+
+# ---------------------------------------------------------------------------
+# Personality (src/personality.py): simple timers
+# ---------------------------------------------------------------------------
+BLINK_MIN_S = 3.0           # time between blinks: random, between these two
+BLINK_MAX_S = 7.0
+BLINK_SECONDS = 0.15        # how long the eyes stay closed
+SLEEPY_AFTER_S = 180.0      # sleepy face after this long with no messages
+GREET_AFTER_S = 180.0       # a message after this long a silence makes the pet happy
+COMMAND_HOLD_S = 3.0        # after a command, its result shows at least this long
+                            # before dizzy/sleepy/blinking take over again
+STEP_SECONDS = 0.1          # the main loop checks for messages this often
+
+# ---------------------------------------------------------------------------
+# Fallback: llama.cpp's own llama-server program instead of llama-cpp-python
+# (src/llm.py, ServerTranslator; used with --server). The program's path comes
+# from the LLAMA_SERVER environment variable, or "llama-server" on the PATH.
+# ---------------------------------------------------------------------------
+LLAMA_SERVER = os.environ.get("LLAMA_SERVER", "llama-server")
+SERVER_PORT = 8089
+SERVER_START_TIMEOUT_S = 180   # loading a model on the board can take a while

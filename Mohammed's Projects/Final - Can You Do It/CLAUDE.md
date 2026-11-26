@@ -23,7 +23,9 @@ Stage 1 is a laptop simulator with no model.
   - Listen on `ME193/q/mohammed/cmd`
   - Reply on `ME193/q/mohammed` (`I am done` on success)
   - Status on `ME193/q/mohammed/status` (retained JSON; the retained Last Will is `{"state": "offline"}`)
-- All hardware code stays in `src/hardware.py` (a Fake and a Real version of each part). Switching to the board must only touch that file.
+- All hardware code stays in `src/hardware.py` (a Fake and a Real version of each part). The laptop (`src/pet.py` main) and the board (`board_app/python/main.py`) build the same `Pet` with different hardware classes; `board_app/python/*.py` are symlinks to `src/`, so never copy code into the board app.
+- The personality must never delay a command, and a command's result always shows immediately (even when dizzy or sleepy). On the board a model call blocks the main loop for seconds: never claim otherwise.
+- `reset_yaw` (and anything else in `HIDDEN_FROM_MODEL`) must stay out of the model's grammar and prompt.
 
 ## Language model (Stage 3 onward)
 
@@ -34,7 +36,7 @@ Stage 1 is a laptop simulator with no model.
 - Model files go in `models/` (ignored by git), downloaded with `src/download_models.py`.
 - Laptop timings are not board timings. Always say so next to speed numbers.
 - The few-shot examples in `src/llm.py` must never copy rows of the test or dev sets (a unit test checks this), nor paraphrase them.
-- Prompt changes are judged on `tests/commands_dev.csv` only, with the keep/drop rule decided before running. The main and hard sets are scored once per run, and earlier runs' files are kept in `docs/runN/` for before/after.
+- Prompt changes are judged on the dev sets (`tests/commands_dev.csv`, `tests/commands_imu_dev.csv`) only, with the keep/drop rule decided before running. The main and hard sets are scored once per run, and earlier runs' files are kept in `docs/runN/` for before/after.
 - `--no-llm` and `--rules-first` (keyword rules without a model) are the demo backups.
 
 ## README and repo rules

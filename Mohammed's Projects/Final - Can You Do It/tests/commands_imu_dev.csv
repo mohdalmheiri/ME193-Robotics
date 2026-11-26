@@ -1,0 +1,7 @@
+message,expected,category
+how tilted are you right now?,report_imu,imu
+what angle are you sitting at,report_imu,imu
+how's your mood,report_mood,mood
+are you doing ok?,report_mood,mood
+"tell me your orientation, then smile",report_imu ; face: happy,multi
+zero your yaw,reset_yaw,reset

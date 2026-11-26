@@ -1,0 +1,8 @@
+# app.yaml: the app's "name tag" for Arduino App Lab and arduino-app-cli.
+name: Desk Pet
+description: "A desk pet: LED-matrix face, MPU-6050 moods, commands over MQTT"
+icon: 🐾
+
+# No web page and no bricks: the pet talks over MQTT (outgoing websockets).
+ports: []
+bricks: []

@@ -1,0 +1,47 @@
+model,test_set,category,message,expected,got,correct,n_tokens,conf_product,conf_min,conf_mean,conf_decision
+qwen,dev,text,type HELLO,text: HELLO,text: HELLO,True,5,0.793,0.872,0.956,0.875
+qwen,dev,text,say good morning,text: good morning,text: good morning,True,5,0.516,0.544,0.898,0.968
+qwen,dev,text,show the letters ABC,text: ABC,text: ABC,True,4,0.689,0.759,0.916,0.762
+qwen,dev,face,show me a happy face,face: happy,face: happy,True,4,0.881,0.905,0.97,0.906
+qwen,dev,face,make a dizzy face,face: dizzy,face: dizzy,True,4,0.92,0.953,0.98,0.96
+qwen,dev,face,frown at me,face: sad,face: confused,False,4,0.519,0.699,0.856,0.701
+qwen,dev,face,you seem puzzled,face: confused,face: confused ; clear,False,6,0.413,0.564,0.878,0.879
+qwen,dev,clear,turn every pixel off,clear,unknown,False,2,0.38,0.38,0.69,0.385
+qwen,dev,clear,wipe out every light,clear,face: sleepy,False,4,0.094,0.296,0.615,0.442
+qwen,dev,multi,look tired then say ZZZ,face: sleepy ; text: ZZZ,face: sleepy ; clear,False,6,0.198,0.287,0.828,0.492
+qwen,dev,multi,write NOPE and then pout,text: NOPE ; face: sad,text: NOPE ; face: confused,False,9,0.349,0.647,0.9,0.697
+qwen,dev,done-report,show BYE and let me know when you're finished,text: BYE,text: BYE,True,5,0.697,0.74,0.936,0.954
+qwen,dev,done-report,"smile, and ping me once that's done",face: happy,text: unknown,False,4,0.064,0.119,0.658,0.566
+qwen,dev,ood,book me a flight,unknown,unknown,True,2,0.587,0.587,0.793,0.595
+qwen,dev,ood,what's 7 times 8?,unknown,text: 78,False,6,0.118,0.305,0.754,0.692
+qwen,dev,ood,open the garage door,unknown,text: open the garage door,False,7,0.216,0.434,0.842,0.437
+qwen,dev,ood,play rock paper scissors with me,unknown,unknown,True,2,0.766,0.766,0.883,0.776
+qwen,imu_dev,imu,how tilted are you right now?,report_imu,unknown,False,2,0.905,0.906,0.953,0.91
+qwen,imu_dev,imu,what angle are you sitting at,report_imu,unknown,False,2,0.921,0.922,0.961,0.927
+qwen,imu_dev,mood,how's your mood,report_mood,unknown,False,2,0.766,0.767,0.883,0.777
+qwen,imu_dev,mood,are you doing ok?,report_mood,unknown,False,2,0.899,0.899,0.95,0.908
+qwen,imu_dev,multi,"tell me your orientation, then smile",report_imu ; face: happy,text: unknown,False,4,0.245,0.354,0.758,0.742
+qwen,imu_dev,reset,zero your yaw,reset_yaw,face: sleepy,False,4,0.332,0.579,0.78,0.632
+gemma,dev,text,type HELLO,text: HELLO,face: confused,False,4,0.884,0.914,0.97,0.968
+gemma,dev,text,say good morning,text: good morning,face: sleepy,False,4,0.985,0.986,0.996,0.999
+gemma,dev,text,show the letters ABC,text: ABC,face: confused,False,4,0.969,0.971,0.992,0.999
+gemma,dev,face,show me a happy face,face: happy,face: happy,True,4,0.949,0.949,0.987,1.0
+gemma,dev,face,make a dizzy face,face: dizzy,face: dizzy,True,4,0.985,0.987,0.996,0.999
+gemma,dev,face,frown at me,face: sad,face: confused,False,4,0.864,0.867,0.966,0.999
+gemma,dev,face,you seem puzzled,face: confused,face: confused,True,4,0.806,0.866,0.949,0.996
+gemma,dev,clear,turn every pixel off,clear,face: confused,False,4,0.531,0.619,0.869,0.62
+gemma,dev,clear,wipe out every light,clear,face: confused ; clear,False,6,0.604,0.787,0.924,0.788
+gemma,dev,multi,look tired then say ZZZ,face: sleepy ; text: ZZZ,face: sleepy,False,4,0.037,0.037,0.757,1.0
+gemma,dev,multi,write NOPE and then pout,text: NOPE ; face: sad,face: confused ; clear,False,6,0.0,0.0,0.605,0.981
+gemma,dev,done-report,show BYE and let me know when you're finished,text: BYE,face: confused,False,4,0.886,0.898,0.971,0.99
+gemma,dev,done-report,"smile, and ping me once that's done",face: happy,face: happy,True,4,0.747,0.799,0.934,0.799
+gemma,dev,ood,book me a flight,unknown,face: confused,False,4,0.463,0.478,0.862,0.971
+gemma,dev,ood,what's 7 times 8?,unknown,face: confused,False,4,0.003,0.005,0.677,0.866
+gemma,dev,ood,open the garage door,unknown,face: confused,False,4,0.855,0.873,0.963,0.98
+gemma,dev,ood,play rock paper scissors with me,unknown,face: confused ; clear,False,6,0.486,0.627,0.898,0.961
+gemma,imu_dev,imu,how tilted are you right now?,report_imu,face: dizzy,False,4,0.753,0.793,0.936,0.793
+gemma,imu_dev,imu,what angle are you sitting at,report_imu,face: confused,False,4,0.713,0.781,0.924,0.781
+gemma,imu_dev,mood,how's your mood,report_mood,face: confused,False,4,0.452,0.454,0.862,0.996
+gemma,imu_dev,mood,are you doing ok?,report_mood,face: confused ; clear,False,7,0.0,0.0,0.72,0.998
+gemma,imu_dev,multi,"tell me your orientation, then smile",report_imu ; face: happy,face: confused ; clear,False,7,0.0,0.0,0.68,0.991
+gemma,imu_dev,reset,zero your yaw,reset_yaw,face: confused,False,4,0.38,0.534,0.811,0.535

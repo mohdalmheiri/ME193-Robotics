@@ -16,8 +16,8 @@ import llm                                               # noqa: E402
 import pet                                               # noqa: E402
 from faces import FACES, face_frame                      # noqa: E402
 from font import MATRIX_COLS, MATRIX_ROWS                # noqa: E402
-from skills import (ARGUMENTS, DONE_REPLY, SKILLS, UNKNOWN,   # noqa: E402
-                    is_command, parse_command, run_command)
+from skills import (ARGUMENTS, DONE_REPLY, HIDDEN_FROM_MODEL, MODEL_ARGUMENTS,   # noqa: E402
+                    SKILLS, UNKNOWN, is_command, parse_command, run_command)
 
 CONFUSED = face_frame("confused")
 
@@ -87,8 +87,13 @@ class TestWhitelist(unittest.TestCase):
         self.assertRefused("text: " + "hi " * 50)          # 156 characters
 
     def test_whitelist_is_exactly_these(self):
-        self.assertEqual(set(SKILLS), {"text", "face", "clear"})
+        self.assertEqual(set(SKILLS), {"text", "face", "clear", "report_imu", "report_mood", "reset_yaw"})
         self.assertEqual(set(ARGUMENTS), set(SKILLS))
+
+    def test_report_skills_are_special_actions(self):
+        for name in ["report_imu", "report_mood", "reset_yaw"]:
+            actions, reply = run_command(name)
+            self.assertEqual((reply, actions[0].special), (DONE_REPLY, name))
 
 
 class TestMultiStep(unittest.TestCase):
@@ -130,17 +135,30 @@ class TestFaces(unittest.TestCase):
 
 
 class TestGrammarAndPrompt(unittest.TestCase):
-    def test_grammar_has_every_skill_and_face(self):
+    def test_grammar_has_every_model_skill_and_face(self):
         grammar = llm.build_grammar()
-        for skill in SKILLS:
-            self.assertIn(f"cmd-{skill}", grammar)
+        for skill in MODEL_ARGUMENTS:
+            self.assertIn("cmd-" + skill.replace("_", "-"), grammar)
+            self.assertIn(f'"{skill}', grammar)
         for face in FACES:
             self.assertIn(f'"{face}"', grammar)
         self.assertIn(f'"{UNKNOWN}"', grammar)
 
-    def test_prompt_lists_every_skill_and_face(self):
-        for word in list(SKILLS) + list(FACES):
+    def test_prompt_lists_every_model_skill_and_face(self):
+        for word in list(MODEL_ARGUMENTS) + list(FACES):
             self.assertIn(word, llm.SYSTEM_PROMPT)
+
+    def test_hidden_skills_are_not_offered_to_the_model(self):
+        for skill in HIDDEN_FROM_MODEL:
+            self.assertNotIn(skill, llm.build_grammar())
+            self.assertNotIn(skill, llm.SYSTEM_PROMPT)
+
+    def test_old_prompt_lines_unchanged(self):
+        # The first three skills are described exactly as in runs 1-3
+        for line in ["text: <words>  (show up to 40 characters of text)",
+                     "face: <name>  (show a face: happy, sad, sleepy, dizzy, confused)",
+                     "clear  (turn the face off)"]:
+            self.assertIn(line, llm.SYSTEM_PROMPT)
 
     def test_examples_are_valid_answers(self):
         for message, answer in llm.EXAMPLES:
@@ -150,7 +168,8 @@ class TestGrammarAndPrompt(unittest.TestCase):
         import csv
         here = os.path.dirname(os.path.abspath(__file__))
         test_messages = set()
-        for name in ["commands.csv", "commands_hard.csv", "commands_dev.csv"]:
+        for name in ["commands.csv", "commands_hard.csv", "commands_dev.csv",
+                     "commands_imu.csv", "commands_imu_dev.csv"]:
             with open(os.path.join(here, name), newline="") as f:
                 test_messages |= {row["message"].lower() for row in csv.DictReader(f)}
         for message, _ in llm.EXAMPLES:
@@ -170,6 +189,13 @@ class TestBaseline(unittest.TestCase):
         self.assertEqual(baseline.translate("please look happy"), "face: happy")
         self.assertEqual(baseline.translate("say hi and then smile"), "text: hi ; face: happy")
         self.assertEqual(baseline.translate("make me a sandwich"), UNKNOWN)
+
+    def test_imu_rules(self):
+        self.assertEqual(baseline.translate("what's your pitch and roll?"), "report_imu")
+        self.assertEqual(baseline.translate("how are you"), "report_mood")
+        self.assertEqual(baseline.translate("say how you're feeling"), "report_mood")
+        self.assertEqual(baseline.translate("reset your yaw"), "reset_yaw")
+        self.assertEqual(baseline.translate('write "MOOD"'), "text: MOOD")   # quotes win
 
     def test_output_is_always_allowed(self):
         for message in ["", "?!", "and then and", "say", "smile frown sleep spin clear"]:
@@ -296,6 +322,165 @@ class TestUnderstand(unittest.TestCase):
     def test_yes_with_no_question(self):
         decision = self.run_understand("yes", FakeTranslator("clear", 0.9))
         self.assertIsNone(decision.command)
+
+
+# ---------------------------------------------------------------------------
+# Motion sensor, personality and hardware (no board needed)
+# ---------------------------------------------------------------------------
+import random                                            # noqa: E402
+
+import hardware                                          # noqa: E402
+import imu                                               # noqa: E402
+import personality                                       # noqa: E402
+import settings                                          # noqa: E402
+
+STANDING = os.path.join(settings.HW6_RAW, "Mohammed_Standing_20261021_011929.csv")
+RUNNING = os.path.join(settings.HW6_RAW, "Mohammed_Running_20261021_005452.csv")
+
+
+def feed_seconds(state, readings, seconds_per_batch=0.1):
+    """Feed readings in 0.1 s batches, like the IMU thread; yields after each batch."""
+    step = int(seconds_per_batch * 100)
+    for i in range(0, len(readings), step):
+        state.feed(readings[i:i + step])
+        yield i + step
+
+
+@unittest.skipUnless(os.path.exists(STANDING) and os.path.exists(RUNNING), "HW6 recordings not found")
+class TestImuOnRecordings(unittest.TestCase):
+    """The shake / dizzy / orientation logic on Mohammed's real HW6 recordings."""
+
+    def test_standing_never_shakes_and_calibrates(self):
+        state = imu.ImuState()
+        for _ in feed_seconds(state, hardware.load_recording(STANDING, 0, 30)):
+            self.assertFalse(state.snapshot()["shaking"])
+        snap = state.snapshot()
+        self.assertTrue(snap["calibrated"])
+        self.assertFalse(snap["dizzy"])
+        # With the bias removed, 28 s of standing still drifts yaw by only a little
+        self.assertLess(abs(snap["yaw"]), 10)
+
+    def test_running_makes_it_dizzy_then_it_calms_down(self):
+        state = imu.ImuState()
+        list(feed_seconds(state, hardware.load_recording(STANDING, 0, 5)))
+        list(feed_seconds(state, hardware.load_recording(RUNNING, 2, 6)))
+        self.assertTrue(state.snapshot()["dizzy"])
+        list(feed_seconds(state, hardware.load_recording(STANDING, 5, 40)))
+        self.assertFalse(state.snapshot()["dizzy"])          # calm again after 40 s still
+
+    def test_reset_yaw(self):
+        state = imu.ImuState()
+        list(feed_seconds(state, hardware.load_recording(RUNNING, 0, 10)))
+        state.reset_yaw()
+        self.assertEqual(state.snapshot()["yaw"], 0.0)
+
+    def test_calibration_waits_for_stillness(self):
+        state = imu.ImuState()
+        list(feed_seconds(state, hardware.load_recording(RUNNING, 2, 5)))
+        self.assertFalse(state.snapshot()["calibrated"])     # moving: no calibration yet
+
+
+class TestPersonality(unittest.TestCase):
+    def make(self):
+        return personality.Personality(now=0.0, rng=random.Random(193))   # fixed seed
+
+    def test_blinks_at_the_same_moments_every_run(self):
+        def blink_times():
+            p, times = self.make(), []
+            for i in range(300):                             # 30 s in 0.1 s steps
+                face, closed = p.face("happy", dizzy=False, now=i / 10)
+                if closed and (not times or i / 10 - times[-1] > 1):
+                    times.append(i / 10)
+            return times
+        first = blink_times()
+        self.assertEqual(first, blink_times())               # same seed, same blinks
+        self.assertGreaterEqual(len(first), 3)                # every 3-7 s over 30 s
+        gaps = [b - a for a, b in zip(first, first[1:])]
+        self.assertTrue(all(settings.BLINK_MIN_S - 0.11 <= g <= settings.BLINK_MAX_S + 0.11 for g in gaps))
+
+    def test_faces_without_open_eyes_never_blink(self):
+        p = self.make()
+        for i in range(300):
+            self.assertFalse(p.face("dizzy", dizzy=True, now=i / 10)[1])
+
+    def test_sleepy_after_silence_and_greeting(self):
+        p = self.make()
+        self.assertEqual(p.face("sad", False, now=settings.SLEEPY_AFTER_S - 1)[0], "sad")
+        self.assertEqual(p.face("sad", False, now=settings.SLEEPY_AFTER_S + 1)[0], "sleepy")
+        self.assertTrue(p.on_message(now=settings.SLEEPY_AFTER_S + 2))      # long silence: greet
+        self.assertFalse(p.on_message(now=settings.SLEEPY_AFTER_S + 3))     # not again right after
+
+    def test_dizzy_beats_sleepy_and_chosen(self):
+        p = self.make()
+        self.assertEqual(p.face("happy", True, now=settings.SLEEPY_AFTER_S + 1)[0], "dizzy")
+
+    def test_a_command_result_shows_even_when_dizzy(self):
+        p = self.make()
+        p.on_command_done(now=10.0)
+        self.assertEqual(p.face("happy", True, now=10.5)[0], "happy")       # held
+        self.assertEqual(p.face("happy", True, now=10.0 + settings.COMMAND_HOLD_S + 0.1)[0], "dizzy")
+
+
+class TestHardware(unittest.TestCase):
+    @unittest.skipUnless(os.path.exists(STANDING), "HW6 recordings not found")
+    def test_fake_imu_replays_at_real_speed(self):
+        fake = hardware.FakeIMU([(STANDING, 0, 10)])
+        fake.read_batch()                                    # starts the clock
+        fake.start -= 0.5                                    # pretend 0.5 s passed
+        self.assertEqual(len(fake.read_batch()), 50)          # 100 readings per second
+
+    def test_real_imu_parses_hw6_batches(self):
+        class FakeBridge:
+            @staticmethod
+            def call(name):
+                return [7, 0.1, 0.2, 0.9, 1.0, 2.0, 3.0, 8, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0]
+        real = hardware.RealIMU.__new__(hardware.RealIMU)    # skip __init__ (no Bridge here)
+        real.Bridge = FakeBridge
+        self.assertEqual(real.read_batch(), [(0.1, 0.2, 0.9, 1.0, 2.0, 3.0), (0.0, 0.0, 1.0, 0.0, 0.0, 0.0)])
+
+    def test_report_text(self):
+        snap = {"calibrated": True, "pitch": 3.2, "roll": -1.4, "yaw": 12.0}
+        self.assertTrue(imu.describe_orientation(snap).startswith("Pitch 3°, roll -1°, turned 12°"))
+        self.assertIn("calibrating", imu.describe_orientation({"calibrated": False}))
+
+
+class TestImuReadModes(unittest.TestCase):
+    """Both ways of fetching motion readings feed the same ImuState."""
+
+    class StillIMU:
+        def read_batch(self):
+            return [(0.0, 0.0, 1.0, 0.0, 0.0, 0.0)] * 10        # 0.1 s lying still
+
+    class Screen:
+        def draw(self, bits):
+            pass
+
+    def make_pet(self):
+        args = type("A", (), {"rules_first": False, "llm": None})()
+        return pet.Pet(args, self.Screen(), self.StillIMU(), translator=None, rng=random.Random(1))
+
+    def test_step_mode_polls_from_idle(self):
+        old = settings.IMU_READ_MODE
+        settings.IMU_READ_MODE = "step"
+        try:
+            p = self.make_pet()
+            for i in range(40):                                  # idle() is what step() calls when no message waits
+                p.last_imu_read = -1.0                           # pretend IMU_POLL_SECONDS has passed
+                p.idle()
+            self.assertTrue(p.imu.snapshot()["calibrated"])      # 4 s of still readings: calibrated after 2 s
+        finally:
+            settings.IMU_READ_MODE = old
+
+    def test_thread_mode_does_not_poll_from_idle(self):
+        old = settings.IMU_READ_MODE
+        settings.IMU_READ_MODE = "thread"
+        try:
+            p = self.make_pet()
+            for i in range(40):
+                p.idle()
+            self.assertFalse(p.imu.snapshot()["calibrated"])     # idle() left it to the thread
+        finally:
+            settings.IMU_READ_MODE = old
 
 
 if __name__ == "__main__":

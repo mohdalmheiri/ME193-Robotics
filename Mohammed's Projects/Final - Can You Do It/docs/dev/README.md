@@ -14,3 +14,16 @@ only if Qwen + Gemma together get more dev rows right.
 Change (b) split the models: Qwen started copying the new example ("text: PARTY")
 and dropped to 4, while Gemma started answering `unknown` to out-of-domain messages
 and rose to 8.
+
+## IMU skills (later on 2026-11-26), judged on dev + `tests/commands_imu_dev.csv`
+
+| Folder | Prompt | dev: Qwen / Gemma | imu_dev: Qwen / Gemma | Together | Kept? |
+|---|---|---|---|---|---|
+| `imu_A_skills_only/` | report_imu + report_mood in grammar and prompt | 8 / 4 | 0 / 0 | 12 | (start) |
+| `imu_B_with_examples/` | A + "are you upside down?" and "what kind of day are you having?" examples | 10 / 6 | 0 / 1 | 17 | yes (used in run 4) |
+| `imu_C_report_wording/` | B, with report_imu described as "report how the pet is tilted and turned" (was "say how...") | 10 / 8 | 1 / 1 | 20 | yes (after run 4; test sets not rescored) |
+
+Note on C: neither dev set had a "say" -> `report_imu` mistake even before the
+change (that confusion showed up in test rows only), so the dev sets can't confirm
+that specific fix; the gain is general. `report_mood` is still described as
+"say how the pet feels".

@@ -1,0 +1,11 @@
+message,expected,category
+report your pitch and roll,report_imu,imu
+are you sitting level?,report_imu,imu
+give me your yaw,report_imu,imu
+how do you feel today?,report_mood,mood
+what mood are you in,report_mood,mood
+are you happy or sad right now?,report_mood,trap
+check your tilt and then look sleepy,report_imu ; face: sleepy,multi
+show me how you're feeling,report_mood,trap
+set your heading back to zero,reset_yaw,reset
+measure the room temperature,unknown,ood

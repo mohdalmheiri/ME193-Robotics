@@ -252,3 +252,114 @@ run 2, so the prompt-reuse fix is reproducible.
   trap, where a rule fires confidently), 26.7% asked.
 - Timing: the laptop had a load average of 44-85 from another program during run 3,
   so run 3's speeds aren't comparable. Run 2's are the reference.
+
+## 2026-11-26 (evening): IMU skills, personality, board-ready app (run 4)
+
+Goal: finish the pet in simulation so the board stage is mostly plugging in.
+
+**Motion sensor** (`src/imu.py`)
+- Shake = MT2's formula (distance of the acceleration from its recent average,
+  mg; the biggest per 0.1 s). On the HW6 recordings: Standing median 14 / max 128 mg,
+  Walking median 404 mg, Running median 1058 mg. "Shaking" = over 300 mg in 5 of the
+  last 10 checks. Dizziness rises while shaking, halves every 10 s, with two marks
+  (0.5 on / 0.15 off).
+- Pitch/roll from gravity with a complementary filter. Yaw is gyro only (no compass),
+  with the gyro bias averaged for 2 s at startup while still (restarts if it
+  moves). Yaw reset by `reset_yaw`: a typed or keyword-rule command, left out of the
+  model's grammar.
+- Counted in readings, not clock time, so replays are repeatable. On the replay
+  scenario: calibrated at 2.9 s, shaking at 30.5 s, dizzy at 31.5 s, calm at 64.7 s.
+- `FakeIMU` replays the real HW6 recordings at real speed. Their angles are a
+  body-worn sensor's (roll around -99° or 161°), not a desk pet's.
+
+**Personality** (`src/personality.py`): blink every 3-7 s, sleepy after 3 min, happy
+greeting after 3 min of silence. A command's result shows immediately and stays at
+least 3 s, even when dizzy or sleepy. Blinking uses a seeded random generator in the tests.
+
+**Refactor:** `pet.py` is now a `Pet` with `step()`. The laptop loops over it, and the
+board app passes it to `App.run(user_loop=...)`. The main loop checks for messages
+every 0.1 s, and only the main thread draws. FakeMatrix now redraws in place only when
+nothing else printed in between (it counts terminal writes), so log lines are never
+drawn over.
+
+**Dev-set check for the new skills** (the rule as before: keep a change only if Qwen +
+Gemma together do better on dev + imu_dev):
+
+| Prompt | dev (17): Qwen / Gemma | imu_dev (6): Qwen / Gemma | Together | Kept? |
+|---|---|---|---|---|
+| run-3 prompt (no IMU skills) | 8 / 4 | (n/a) | | |
+| A: IMU skills in grammar + prompt | 8 / 4 | 0 / 0 | 12 | (start) |
+| B: A + one example per IMU skill | 10 / 6 | 0 / 1 | 17 | **yes** |
+
+Without an example, neither model ever chose a new skill. With one example each,
+only Gemma got one IMU row right.
+
+**Run 4** (main, hard, and the new imu set; 3 runs; load average 4-7):
+
+| Method | Main | Hard | IMU |
+|---|---|---|---|
+| Keyword rules | 90.0% | 20.0% | 80.0% |
+| Qwen | 46.7% | 46.7% | 10.0% |
+| Gemma | 40.0% | 33.3% | 10.0% |
+| Rules first, then Qwen | 93.3% | 46.7% | 80.0% |
+
+- Both models now answer `unknown` far more (main + hard: Qwen 2 → 20, Gemma 2 → 15).
+  That accounts for most of the gains (Qwen's hard set +20 points is exactly the 3
+  refused out-of-domain rows), but it also cost right answers ("act dizzy" → `unknown`).
+- New confusion: "say" / "spell" → `report_imu` ("look sad and say oops" → `face: sad ;
+  report_imu`). The report_imu description begins "say how the pet is tilted". Not
+  changed yet: that needs another dev round.
+- Rules first with the thresholds, all 55 rows: 31 acted right, 3 acted wrong (the "nod
+  off" trap, "are you happy or sad right now?" → `face: happy`, and "act like you just
+  got great news" → `text: BRB` at confidence 0.50), 4 asked, 1 right answer refused.
+
+**llama-server fallback** (`ServerTranslator`): built llama.cpp's server on the laptop
+(commit fa9f928, CPU-only) and tested it:
+- Its probabilities (default `n_probs`) are from **before** the grammar filter: after
+  ` ;` its top list included ` o` and ` unknown`, which the grammar forbids there.
+  `post_sampling_probs` reports after the whole sampling chain, which at temperature 0
+  is always 1.0. So product/min/mean work as with llama-cpp-python; the renormalized
+  "decision" confidence isn't available.
+- Same answer as llama-cpp-python on 42 of 45 rows (the 3 differences were close calls),
+  with confidence differing by 0.026 on average. Faster: 0.08 s vs about 0.2 s a message.
+  The Python path computes a softmax over all 151k tokens in Python at every step.
+
+**Board app** (`board_app/`): App Lab structure with HW6's sketch (matrix + MPU-6050)
+unchanged, and `python/*.py` symlinked to `src/` (deploy copies the real files). numpy
+2.5.1 is the version HW7's Step Recorder ran on the board. It starts in rules-only mode.
+Models go in a hidden top-level `.models/` that deploy.py never copies (`/app/.models`
+in the container). `desk-pet` symlink added in ArduinoApps (not committed there), like
+MT2's `safe-app`. Smoke-tested on the laptop with a stand-in `arduino.app_utils`:
+imports, startup, about 10 steps a second, IMU polling and drawing all work.
+`docs/board_day.md` is the first-hour checklist, starting with the llama.cpp test.
+
+## 2026-11-26 (late): Three last fixes before the board
+
+**1. llama-server, same starting state for every message.** Before each message,
+`ServerTranslator` now sends just the fixed start of the prompt (instructions +
+examples, cut just before a turn marker) with `n_predict` 0, which trims the server's
+cache back to exactly that start. Checked with the 4-previous-messages test:
+identical answer and token probabilities (to 6 decimals) after each one. Honest
+correction: with the reset switched off, the server *also* gave identical results
+in this test, so it wasn't order-dependent the way the Python path was. The fix is
+a guarantee rather than a repair. It costs one extra small request (about 0.17 s
+instead of 0.08 s a message on the laptop). So the 3 server-vs-Python mismatches
+were close calls decided by slightly different arithmetic, not order effects.
+
+**2. Where the motion readings are fetched: a setting.** `IMU_READ_MODE = "step"`
+(default) fetches them inside `Pet.step()` on the main loop, the way HW6 called the
+Bridge. `"thread"` keeps the background thread. Two unit tests cover both. The board
+smoke test now calls `get_batch` from the main loop only. "Try both" is in
+`board_day.md`, step 6.
+
+**3. report_imu's description** changed from "say how the pet is tilted and turned"
+to "report how the pet is tilted and turned". Judged on the dev sets only: 17 → 20
+rows right (Qwen + Gemma, dev + imu_dev), so it was kept. Neither dev set contained the
+"say → report_imu" mistake itself, so this specific fix is unconfirmed until the
+next test-set run (run 5, on the board). `report_mood` still says "say how the pet feels".
+
+**Documented as limitations (not fixed):** keyword traps fire at full confidence in
+rules-first mode; the models rarely use the motion skills; the models answer `unknown`
+much more since run 4.
+
+From here, no behaviour changes until the board.

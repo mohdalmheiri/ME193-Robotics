@@ -20,13 +20,15 @@ wrong answer the worst case is a polite refusal.
 """
 
 import ctypes
+import json
 import math
 import time
 
 import numpy as np
 
 import settings
-from skills import ARGUMENTS, MAX_STEPS, MAX_TEXT_CHARS, STEP_SEPARATOR, TEXT_CHARS, UNKNOWN
+from skills import (DESCRIPTIONS, MAX_STEPS, MAX_TEXT_CHARS, MODEL_ARGUMENTS, STEP_SEPARATOR,
+                    TEXT_CHARS, UNKNOWN)
 
 
 # ---------------------------------------------------------------------------
@@ -49,7 +51,7 @@ def _gbnf_char_class(chars):
 
 
 def build_grammar():
-    """The GBNF grammar text. Example of what it produces:
+    """The GBNF grammar text, for the skills the model may use. Example (before the IMU skills):
 
         root    ::= "unknown" | command | command " ; " command
         command ::= cmd-text | cmd-face | cmd-clear
@@ -63,8 +65,8 @@ def build_grammar():
     """
     rules = []
     names = []
-    for skill, arg in ARGUMENTS.items():
-        rule = f"cmd-{skill}"
+    for skill, arg in MODEL_ARGUMENTS.items():        # never the hidden skills
+        rule = "cmd-" + skill.replace("_", "-")        # GBNF rule names can't contain "_"
         names.append(rule)
         if arg is None:                                   # e.g. clear
             rules.append(f"{rule} ::= {_gbnf_literal(skill)}")
@@ -93,15 +95,16 @@ def build_grammar():
 # The prompt, also generated from the whitelist
 # ---------------------------------------------------------------------------
 def _describe_skills():
-    """One line per skill, e.g. 'face: <name>  show a face: happy, sad, ...'."""
+    """One line per skill the model may use, e.g. 'face: <name>  (show a face: happy, ...)'."""
     lines = []
-    for skill, arg in ARGUMENTS.items():
+    for skill, arg in MODEL_ARGUMENTS.items():
         if arg is None:
-            lines.append(f"{skill}  (turn the face off)")
+            usage = skill                          # e.g. "clear"
         elif arg == "words":
-            lines.append(f"{skill}: <words>  (show up to {MAX_TEXT_CHARS} characters of text)")
+            usage = f"{skill}: <words>"            # e.g. "text: <words>"
         else:
-            lines.append(f"{skill}: <name>  (show a face: {', '.join(arg)})")
+            usage = f"{skill}: <name>"             # e.g. "face: <name>"
+        lines.append(f"{usage}  ({DESCRIPTIONS[skill]})")
     return "\n".join(lines)
 
 
@@ -127,6 +130,9 @@ EXAMPLES = [
     ("look confused, then clear your face", "face: confused ; clear"),
     ("water my plants", UNKNOWN),
     ("what time is it?", UNKNOWN),
+    # The IMU skills (added 2026-11-26, kept after the dev-set check)
+    ("are you upside down?", "report_imu"),
+    ("what kind of day are you having?", "report_mood"),
 ]
 
 
@@ -341,3 +347,113 @@ def confidence(probs, method=None):
     if method == "decision":
         return min(probs["decision"]) if probs["decision"] else 0.0
     raise ValueError(f"unknown confidence method {method!r}")
+
+
+# ---------------------------------------------------------------------------
+# The board fallback: the same job through llama.cpp's own llama-server
+# ---------------------------------------------------------------------------
+class ServerTranslator:
+    """Translates like Translator, but through llama.cpp's llama-server program.
+
+    For the board, in case the llama-cpp-python package won't install there:
+    llama-server is a single program built from llama.cpp. This class starts
+    it in the background, then sends it each message over a local web
+    connection (127.0.0.1, so nothing leaves the board) with the same prompt
+    and the same grammar.
+
+    Differences from Translator (checked on the laptop, 2026-11-26):
+      - The server reports each token's probability BEFORE the grammar filter
+        (its default), the same as Translator's "raw" ones, so product / min /
+        mean work the same. Its other option (post_sampling_probs) reports
+        after the whole sampling chain, which at temperature 0 is always 1.0.
+        So "decision" here uses the raw probabilities of the decision tokens,
+        not the renormalized ones.
+      - The chat template is applied by the server (/apply-template).
+      - Order independence (the same fix as Translator): before each message,
+        a request with only the fixed start of the prompt (instructions +
+        examples) and n_predict 0 trims the server's cache back to exactly
+        that start. So every message is read from the same state, whatever
+        came before it.
+    """
+
+    def __init__(self, name, quant=settings.QUANT, n_threads=settings.N_THREADS):
+        import subprocess
+        import urllib.request
+        self.name = name
+        self._urlopen = urllib.request.urlopen
+        self._Request = urllib.request.Request
+        self.url = f"http://127.0.0.1:{settings.SERVER_PORT}"
+        self.grammar_text = build_grammar()
+        start = time.perf_counter()
+        self.process = subprocess.Popen(
+            [settings.LLAMA_SERVER, "-m", settings.model_path(name, quant),
+             "--host", "127.0.0.1", "--port", str(settings.SERVER_PORT),
+             "-t", str(n_threads), "-c", str(settings.N_CTX)],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)   # its log is long
+        # Wait until the server says it's ready (or gave up)
+        while True:
+            if self.process.poll() is not None:
+                raise RuntimeError(f"llama-server exited with code {self.process.returncode}")
+            try:
+                if self._get("/health").get("status") == "ok":
+                    break
+            except OSError:
+                pass                                    # not listening yet
+            if time.perf_counter() - start > settings.SERVER_START_TIMEOUT_S:
+                self.close()
+                raise RuntimeError("llama-server didn't start in time")
+            time.sleep(0.5)
+        # The fixed start of the prompt, as text: what two different messages
+        # share, cut just after the last example's end-of-turn line, so it ends
+        # right before a special turn marker and splits into tokens exactly as
+        # it does inside the full prompt.
+        a = self._post("/apply-template", {"messages": build_messages("A")})["prompt"]
+        b = self._post("/apply-template", {"messages": build_messages("Z")})["prompt"]
+        common = a[:next(i for i, (x, y) in enumerate(zip(a, b)) if x != y)]
+        self.prefix_prompt = common[:common.rstrip("\n").rfind("\n") + 1]
+        self._reset_to_prefix()                        # read the fixed start once now
+        self.load_seconds = time.perf_counter() - start
+
+    def _reset_to_prefix(self):
+        """Trim the server's cache back to the fixed prompt start (0 new tokens)."""
+        self._post("/completion", {"prompt": self.prefix_prompt, "n_predict": 0, "cache_prompt": True})
+
+    def _get(self, path):
+        with self._urlopen(self.url + path, timeout=5) as r:
+            return json.load(r)
+
+    def _post(self, path, body):
+        request = self._Request(self.url + path, data=json.dumps(body).encode(),
+                                headers={"Content-Type": "application/json"})
+        with self._urlopen(request, timeout=120) as r:
+            return json.load(r)
+
+    def translate(self, message, every_token=False):
+        """Returns (command string, token probabilities, seconds), like Translator."""
+        start = time.perf_counter()
+        prompt = self._post("/apply-template", {"messages": build_messages(message)})["prompt"]
+        self._reset_to_prefix()                        # same starting state for every message
+        reply = self._post("/completion", {
+            "prompt": prompt,
+            "grammar": self.grammar_text,
+            "temperature": 0,                          # always the most likely allowed token
+            "n_predict": settings.MAX_ANSWER_TOKENS,
+            "n_probs": 1,                              # report each token's probability
+            "cache_prompt": True,                      # reuse its work on the prompt's start
+        })
+        info = {"raw": [], "decision": [], "pieces": []}
+        so_far = ""
+        for t in reply.get("completion_probabilities", []):
+            p = math.exp(t["logprob"]) if "logprob" in t else t.get("prob", 0.0)
+            info["raw"].append(p)
+            info["pieces"].append(t.get("token", ""))
+            if _is_decision_point(so_far):
+                info["decision"].append(p)             # raw, not renormalized (see above)
+            so_far += t.get("token", "")
+        return reply["content"].strip(), info, time.perf_counter() - start
+
+    def close(self):
+        """Stop the server program."""
+        if self.process.poll() is None:
+            self.process.terminate()
+            self.process.wait(timeout=10)

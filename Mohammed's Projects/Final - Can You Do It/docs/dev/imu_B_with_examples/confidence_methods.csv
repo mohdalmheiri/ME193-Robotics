@@ -1,0 +1,17 @@
+model,test_set,method,separation_auc,mean_conf_right_1step,mean_conf_right_2step,mean_conf_wrong,low,high,acted_right_pct,acted_wrong_pct,asked_pct,refused_right_answer_pct,refused_other_pct
+qwen,dev,product,0.929,0.708,,0.253,0.2,0.5,35.3,0.0,17.6,0.0,47.1
+qwen,dev,min,0.893,0.784,,0.39,0.2,0.5,35.3,5.9,17.6,0.0,41.2
+qwen,dev,mean,0.929,0.93,,0.801,0.2,0.5,41.2,23.5,0.0,0.0,35.3
+qwen,dev,decision,1.0,0.883,,0.615,0.2,0.5,41.2,17.6,5.9,0.0,35.3
+qwen,imu_dev,product,,,,0.092,0.2,0.5,0.0,0.0,0.0,0.0,100.0
+qwen,imu_dev,min,,,,0.25,0.2,0.5,0.0,0.0,16.7,0.0,83.3
+qwen,imu_dev,mean,,,,0.699,0.2,0.5,0.0,33.3,0.0,0.0,66.7
+qwen,imu_dev,decision,,,,0.533,0.2,0.5,0.0,16.7,16.7,0.0,66.7
+gemma,dev,product,0.958,0.969,,0.437,0.2,0.5,17.6,23.5,5.9,0.0,52.9
+gemma,dev,min,0.958,0.98,,0.455,0.2,0.5,17.6,23.5,5.9,0.0,52.9
+gemma,dev,mean,0.958,0.992,,0.826,0.2,0.5,17.6,47.1,0.0,0.0,35.3
+gemma,dev,decision,0.917,0.992,,0.772,0.2,0.5,17.6,41.2,5.9,0.0,35.3
+gemma,imu_dev,product,0.25,0.599,,0.647,0.2,0.5,16.7,50.0,16.7,0.0,16.7
+gemma,imu_dev,min,0.25,0.739,,0.714,0.2,0.5,16.7,50.0,16.7,0.0,16.7
+gemma,imu_dev,mean,0.25,0.885,,0.899,0.2,0.5,16.7,66.7,0.0,0.0,16.7
+gemma,imu_dev,decision,0.25,0.739,,0.804,0.2,0.5,16.7,66.7,0.0,0.0,16.7

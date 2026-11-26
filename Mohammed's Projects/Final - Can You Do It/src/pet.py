@@ -18,12 +18,25 @@ With --llm, each message goes:
             -> very unsure? refuse as unknown; unsure? ask "Did you mean ...?"
             -> skills.run_command(): the same whitelist check as Stage 1
 
+    python src/pet.py --llm qwen --server   # through llama-server (the board fallback)
+    python src/pet.py --imu-replay "../HW6 - Gait Identifier/data/raw/<file>.csv"
+
+The pet is one Pet object. Its step() method does one pass: handle a message
+if one is waiting, otherwise let the personality decide the face (blink,
+sleepy, dizzy). The laptop calls step() in a loop (main() below); the board's
+App Lab app calls it through App.run(user_loop=pet.step) (board_app/).
+
 Threads (paho's network thread is the reason for the queue):
   - paho's background thread: talks to the broker, reconnects on its own, and
-    drops each incoming command into the `commands` queue
+    drops each incoming message into the `commands` queue
   - the status thread: publishes the pet's status every STATUS_SECONDS
-  - the main thread: takes commands out of the queue one at a time and plays
-    them on the matrix (slow work stays off the network thread)
+  - the motion readings are fetched 10 times a second, either inside step()
+    on the main thread (IMU_READ_MODE "step", the default, as HW6 used the
+    Bridge) or by a background thread ("thread"); see settings.py
+  - the main thread: Pet.step(), the only thread that draws on the matrix
+On the laptop a model call takes about 0.2 s. On the board it may take
+seconds, and the main loop waits for it: the "thinking" face and status show
+first, but blinking pauses and new messages queue up until it's done.
 
 MQTT setup reused from MT1 - A Little Ping Pong/unoq_scoreboard/python/main.py
 (subscribe in on_connect, reconnect_delay_set + connect_async + loop_start,
@@ -43,8 +56,9 @@ import paho.mqtt.client as mqtt
 import baseline
 import settings
 from faces import face_frame
-from hardware import Matrix
-from skills import UNKNOWN, is_command, refusal_actions, run_command
+from imu import ImuState, describe_orientation
+from personality import Personality
+from skills import DONE_REPLY, UNKNOWN, is_command, refusal_actions, run_command
 
 # --- MQTT settings ---
 BROKER = "test.mosquitto.org"
@@ -66,9 +80,11 @@ NO_WORDS = {"no", "n", "nope", "nah", "cancel", "never mind", "nevermind", "stop
 # state is "idle", "thinking" (model running), "busy" (showing something) or "offline".
 # understood_as is the command the model turned the last message into (None in Stage 1 mode).
 # waiting_for is the command in an open "Did you mean ...?" question, or None.
+# face is the face you last chose; showing is what's on the matrix right now
+# (it differs when the pet is dizzy, sleepy or thinking); dizzy comes from the IMU.
 state_lock = threading.Lock()
-pet_state = {"state": "idle", "face": START_FACE, "last_command": None,
-             "understood_as": None, "waiting_for": None}
+pet_state = {"state": "idle", "face": START_FACE, "showing": START_FACE, "dizzy": False, "shake_mg": 0,
+             "last_command": None, "understood_as": None, "waiting_for": None}
 
 commands = queue.Queue()    # thread-safe mailbox: paho thread puts, main thread gets
 
@@ -151,27 +167,6 @@ def status_loop(client, stop):
 
 
 # ---------------------------------------------------------------------------
-# Main thread: run commands one at a time
-# ---------------------------------------------------------------------------
-def play(matrix, action):
-    """Show an Action on the matrix, then settle on the pet's face."""
-    for bits, seconds in action.frames:
-        matrix.draw(bits)
-        time.sleep(seconds)
-    if action.new_mood is not None:
-        set_state(face=action.new_mood)          # e.g. after "face: sleepy"
-    with state_lock:
-        face = pet_state["face"]
-    matrix.draw(face_frame(face))                # back to (or on to) the pet's face
-
-
-def play_all(matrix, actions):
-    """Play several Actions in order (a multi-step command has one per step)."""
-    for action in actions:
-        play(matrix, action)
-
-
-# ---------------------------------------------------------------------------
 # The language-model step
 # ---------------------------------------------------------------------------
 def load_translator(args):
@@ -182,12 +177,17 @@ def load_translator(args):
     starting: the live demo still works with typed commands.
     """
     if args.llm is None:
-        print("Stage 1 mode (no language model): send commands like \"text: Hi\".")
+        if args.rules_first:
+            print("Keyword rules only (no language model): plain English the rules know, or commands.")
+        else:
+            print("Stage 1 mode (no language model): send commands like \"text: Hi\".")
         return None
     try:
-        from llm import Translator        # imports llama_cpp, so only when it's needed
-        print(f"Loading {args.llm} ({args.quant}, {args.threads} threads) ...")
-        translator = Translator(args.llm, quant=args.quant, n_threads=args.threads)
+        from llm import ServerTranslator, Translator   # imports llama_cpp only when needed
+        backend = ServerTranslator if args.server else Translator
+        print(f"Loading {args.llm} ({args.quant}, {args.threads} threads, "
+              f"{'llama-server' if args.server else 'llama-cpp-python'}) ...")
+        translator = backend(args.llm, quant=args.quant, n_threads=args.threads)
         # Warm-up: the first call reads the whole prompt and is the slowest.
         # Do it now, so the first real message is quick.
         _, _, seconds = translator.translate("say hello")
@@ -216,7 +216,7 @@ class Decision:
     confused: bool = True
 
 
-def understand(message, translator, pending, args, client, now=None):
+def understand(message, translator, pending, args, client, now=None, on_thinking=None):
     """Decide what to do with one message (plain English or a command).
 
     `pending` is the open "Did you mean ...?" question, if any. Every path
@@ -229,6 +229,7 @@ def understand(message, translator, pending, args, client, now=None):
 
     With --rules-first, the keyword rules (src/baseline.py) get the first try
     at plain English; the model is only asked when no rule matches.
+    on_thinking: called just before the model runs (pet.py shows the thinking face).
     """
     now = time.monotonic() if now is None else now
     if translator is None:
@@ -268,8 +269,11 @@ def understand(message, translator, pending, args, client, now=None):
             set_state(understood_as=rule)
             return Decision(command=rule)
 
-    # Let the model translate it. Publish "thinking" now, not in up to 5 s.
+    # Let the model translate it. Show "thinking" first (on the board the
+    # model can take seconds), and publish it now, not in up to 5 s.
     set_state(state="thinking")
+    if on_thinking:
+        on_thinking()
     client.publish(STATUS_TOPIC, status_json(), retain=True)
     try:
         command, probs, seconds = translator.translate(message)
@@ -314,71 +318,213 @@ def parse_args():
     parser.add_argument("--rules-first", action="store_true",
                         help="try the keyword rules first and ask the model only if none match "
                              "(with --no-llm: keyword rules only)")
+    parser.add_argument("--server", action="store_true",
+                        help="run the model through llama-server (the board fallback)")
+    parser.add_argument("--imu-replay", metavar="CSV",
+                        help="replay this HW6/HW7 recording (default: the desk scenario in settings.py)")
     return parser.parse_args()
 
 
+class Pet:
+    """One desk pet. The same object runs on the laptop and on the board:
+    only the matrix and IMU passed in differ (src/hardware.py)."""
+
+    def __init__(self, args, matrix, imu_device, translator, rng=None):
+        self.args = args
+        self.matrix = matrix
+        self.imu_device = imu_device
+        self.translator = translator                # None: no language model
+        self.imu = ImuState()
+        self.personality = Personality(time.monotonic(), rng)
+        self.pending = None                         # an open "Did you mean ...?" question
+        self.shown = None                           # (face, eyes closed) on the matrix now
+        self.was_sleepy = False                     # sleepy just before the latest message
+        self.client = None
+        self.stop_event = threading.Event()
+        self.last_imu_read = 0.0                    # for IMU_READ_MODE "step"
+        self.imu_failed = False
+
+    # --- starting and stopping ---------------------------------------------
+    def start(self):
+        self.draw(START_FACE)
+        self.client = make_client()
+        # connect_async + loop_start: connect in the background and keep retrying
+        # until the broker answers, so the pet starts even with no network yet
+        self.client.connect_async(BROKER, PORT, keepalive=KEEPALIVE)
+        self.client.loop_start()
+        threading.Thread(target=status_loop, args=(self.client, self.stop_event), daemon=True).start()
+        if settings.IMU_READ_MODE == "thread":
+            threading.Thread(target=self.imu_loop, daemon=True).start()
+        # (otherwise "step": idle() fetches the readings, see poll_imu)
+        print(f"Pet is running. Send messages to {CMD_TOPIC}. Ctrl+C to quit.")
+
+    def stop(self):
+        self.stop_event.set()                       # ends the status thread (and the IMU thread, if used)
+        if hasattr(self.translator, "close"):
+            self.translator.close()                 # stop llama-server, if one was started
+        if self.client is None:
+            return
+        # A clean disconnect doesn't trigger the Last Will, so say "offline" ourselves.
+        if self.client.is_connected():
+            info = self.client.publish(STATUS_TOPIC, status_json("offline"), retain=True)
+            info.wait_for_publish(timeout=2)
+        self.client.disconnect()
+        self.client.loop_stop()
+
+    def imu_loop(self):
+        """IMU_READ_MODE "thread": fetch new readings 10 times a second."""
+        while not self.stop_event.wait(settings.IMU_POLL_SECONDS):
+            self.read_imu()
+
+    def poll_imu(self, now):
+        """IMU_READ_MODE "step": fetch new readings from the main loop, at most
+        every IMU_POLL_SECONDS (called from idle())."""
+        if now - self.last_imu_read >= settings.IMU_POLL_SECONDS:
+            self.last_imu_read = now
+            self.read_imu()
+
+    def read_imu(self):
+        """Fetch every reading since the last time and process them."""
+        try:
+            self.imu.feed(self.imu_device.read_batch())
+            self.imu_failed = False
+        except Exception as e:                      # a sensor problem must not kill the pet
+            if not self.imu_failed:                 # say it once, not 10 times a second
+                print(f"IMU read failed: {e!r}")
+            self.imu_failed = True
+
+    # --- drawing (main thread only) -----------------------------------------
+    def draw(self, face, closed=False, force=False):
+        """Show a face, unless it's already showing (saves redrawing every 0.1 s)."""
+        if force or (face, closed) != self.shown:
+            self.matrix.draw(face_frame(face, blink=closed))
+            self.shown = (face, closed)
+            set_state(showing=face)
+
+    def show_thinking(self):
+        self.draw("thinking")
+
+    # --- one pass of the main loop ------------------------------------------
+    def step(self):
+        """Handle one message if one arrives within STEP_SECONDS; otherwise
+        let the personality update the face. Never waits longer than that
+        when idle."""
+        try:
+            message = commands.get(timeout=settings.STEP_SECONDS)
+        except queue.Empty:
+            self.idle()
+            return
+        self.handle(message)
+
+    def idle(self):
+        now = time.monotonic()
+        if settings.IMU_READ_MODE == "step":
+            self.poll_imu(now)
+        if self.pending and now > self.pending["expires"]:
+            print(f"   the question about {self.pending['command']!r} expired")
+            self.pending = None
+            set_state(waiting_for=None)
+        snap = self.imu.snapshot()
+        with state_lock:
+            chosen = pet_state["face"]
+        set_state(dizzy=snap["dizzy"], shake_mg=round(snap["shake_mg"]))   # shake_mg: for calibrating
+        face, closed = self.personality.face(chosen, snap["dizzy"], now)
+        self.draw(face, closed)
+
+    def handle(self, message):
+        now = time.monotonic()
+        print(f"<- message: {message!r}")
+        set_state(last_command=message[:100], understood_as=None)
+        self.was_sleepy = self.personality.is_sleepy(now)
+        if self.personality.on_message(now):
+            # The first message after a long silence: happy at once (one
+            # frame, no waiting), then the message is handled straight away.
+            print("   (long silence over: happy to see you)")
+            set_state(face="happy")
+            self.draw("happy")
+
+        # Plain English -> command (or a question back), then the whitelist
+        decision = understand(message, self.translator, self.pending, self.args, self.client,
+                              on_thinking=self.show_thinking)
+        self.pending = decision.pending             # None unless we just asked a question
+        set_state(state="busy", waiting_for=self.pending["command"] if self.pending else None)
+        if decision.command is not None:
+            actions, reply = run_command(decision.command)   # whitelist check + skills
+        else:
+            reply = decision.reply
+            # confused face for a question or a failure; nothing for "no"
+            actions = refusal_actions() if decision.confused else []
+        try:
+            reports = self.play_all(actions)
+            if reports and reply == DONE_REPLY:
+                reply = " ".join(reports) + " " + DONE_REPLY   # the report, then "I am done"
+        except Exception as e:                      # a hardware problem must not kill the pet
+            print(f"Display failed: {e!r}")
+            reply = "Sorry, something went wrong while I was doing that."
+        self.personality.on_command_done(time.monotonic())
+        set_state(state="idle")
+        self.client.publish(REPLY_TOPIC, reply)
+        print(f"-> reply: {reply!r}")
+        # Also publish status right away, so it's never up to 5 s out of date
+        self.client.publish(STATUS_TOPIC, status_json(), retain=True)
+
+    # --- playing a command ----------------------------------------------------
+    def play_all(self, actions):
+        """Play the Actions in order; returns the report texts (report skills)."""
+        reports = []
+        for action in actions:
+            for bits, seconds in action.frames:
+                self.matrix.draw(bits)
+                time.sleep(seconds)
+            if action.new_mood is not None:
+                set_state(face=action.new_mood)     # e.g. after "face: sleepy"
+            if action.special:
+                reports.append(self.special(action.special))
+            with state_lock:
+                face = pet_state["face"]
+            # The command's result shows NOW, even if the pet is dizzy or
+            # sleepy; the personality takes over again after COMMAND_HOLD_S.
+            self.draw(face, force=True)
+        return reports
+
+    def special(self, name):
+        """The skills that need live data: they return the reply text."""
+        if name == "report_imu":
+            return describe_orientation(self.imu.snapshot())
+        if name == "report_mood":
+            return self.mood_text()
+        if name == "reset_yaw":
+            self.imu.reset_yaw()
+            return "OK, this direction is 0° now."
+        raise ValueError(f"unknown special {name!r}")
+
+    def mood_text(self):
+        """The report_mood reply."""
+        if self.imu.snapshot()["dizzy"]:
+            return "I'm dizzy: someone shook me!"
+        with state_lock:
+            face = pet_state["face"]
+        feeling = {"blank": "quiet (my face is off)"}.get(face, face)
+        if self.was_sleepy:
+            return f"I was getting sleepy, but you woke me up! Now I'm feeling {feeling}."
+        return f"I'm feeling {feeling}."
+
+
 def main():
+    from hardware import FakeIMU, FakeMatrix      # the laptop's simulated hardware
     args = parse_args()
-    matrix = Matrix()
-    matrix.draw(face_frame(START_FACE))
-    translator = load_translator(args)   # None in Stage 1 mode
-    pending = None                       # an open "Did you mean ...?" question
-
-    client = make_client()
-    # connect_async + loop_start: connect in the background and keep retrying
-    # until the broker answers, so the pet starts even with no network yet
-    client.connect_async(BROKER, PORT, keepalive=KEEPALIVE)
-    client.loop_start()
-
-    stop = threading.Event()
-    threading.Thread(target=status_loop, args=(client, stop), daemon=True).start()
-
-    print(f"Pet is running. Send messages to {CMD_TOPIC}. Ctrl+C to quit.")
+    playlist = [(args.imu_replay, 0, None)] if args.imu_replay else settings.REPLAY_SCENARIO
+    matrix = FakeMatrix()
+    translator = load_translator(args)          # None in Stage 1 / rules-only mode
+    pet = Pet(args, matrix, FakeIMU(playlist), translator)
+    pet.start()
     try:
         while True:
-            try:
-                message = commands.get(timeout=1)    # wait up to 1 s for a command
-            except queue.Empty:
-                # Nothing yet; loop so Ctrl+C works. Also forget an unanswered
-                # "Did you mean ...?" once it's too old.
-                if pending and time.monotonic() > pending["expires"]:
-                    print(f"   the question about {pending['command']!r} expired")
-                    pending = None
-                    set_state(waiting_for=None)
-                continue
-            print(f"<- message: {message!r}")
-            set_state(last_command=message[:100], understood_as=None)
-
-            # Plain English -> command (or a question back), then the whitelist
-            decision = understand(message, translator, pending, args, client)
-            pending = decision.pending               # None unless we just asked a question
-            set_state(state="busy", waiting_for=pending["command"] if pending else None)
-            if decision.command is not None:
-                actions, reply = run_command(decision.command)   # whitelist check + skills
-            else:
-                reply = decision.reply
-                # confused face for a question or a failure; nothing for "no"
-                actions = refusal_actions() if decision.confused else []
-            try:
-                play_all(matrix, actions)
-            except Exception as e:                   # a hardware problem must not kill the pet
-                print(f"Display failed: {e!r}")
-                reply = "Sorry, something went wrong while I was doing that."
-            set_state(state="idle")
-            client.publish(REPLY_TOPIC, reply)
-            print(f"-> reply: {reply!r}")
-            # Also publish status right away, so it's never up to 5 s out of date
-            client.publish(STATUS_TOPIC, status_json(), retain=True)
+            pet.step()
     except KeyboardInterrupt:
         print("\nShutting down.")
     finally:
-        stop.set()                                   # end the status thread
-        # A clean disconnect doesn't trigger the Last Will, so say "offline" ourselves.
-        if client.is_connected():
-            info = client.publish(STATUS_TOPIC, status_json("offline"), retain=True)
-            info.wait_for_publish(timeout=2)
-        client.disconnect()
-        client.loop_stop()
+        pet.stop()
 
 
 if __name__ == "__main__":
