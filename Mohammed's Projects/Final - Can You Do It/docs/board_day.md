@@ -1,4 +1,4 @@
-# Board day: the first hour with the UNO Q
+# Board day: the first hours with the UNO Q
 
 A checklist, in order. The biggest risk comes first: whether llama.cpp runs on
 the board at all. Write every result (numbers, error messages) into
@@ -122,6 +122,9 @@ real ones.
 
 ## 6. Calibrate the motion sensor (10 min, after the model works)
 
+(Do this before the wheels: the turns and the drive-straight controller need the
+gyro's axis and sign right.)
+
 - [ ] Still on the desk: `python tests/send_command.py --status` a few times and
       write down `shake_mg` (MT2's still box read up to 25 mg).
 - [ ] Gentle taps, then real shaking: write down the `shake_mg` ranges and whether
@@ -145,10 +148,66 @@ real ones.
       - Keep `"thread"` only if it runs cleanly for a few minutes with shaking and
         model calls; otherwise stay with `"step"`.
 
-## 7. Demo check
+## 7. The wheels (45 min)
+
+Wiring (power OFF while wiring):
+- Maker Drive M1A → D9, M1B → D10 (left wheel, MT2's pins); M2A → D5, M2B → D6 (right
+  wheel, the pins Luca's HW4 car used); Maker Drive GND → UNO Q GND.
+- Motor power: start like MT2 (the Maker Drive's power from the board's 5 V). **If the
+  board resets when both wheels start, power the Maker Drive's VB+/VB- straight from the
+  power bank or hub instead, and keep the GND shared.**
+- Photoresistor: 5 V (or 3.3 V) → photoresistor → A0 → resistor → GND (a voltage divider).
+
+Steps:
+- [ ] **Check the pins are PWM**, as MT2 did for D9/D10: read the board's pin table
+      (Zephyr core variant file), or watch whether a wheel's speed changes between power
+      100 and 200. Expect D5 and D6 to be PWM like D9/D10.
+- [ ] Deploy (`python3 tools/deploy.py desk-pet`): the sketch now has `motors()`, the
+      watchdog and `light()`. It's never been compiled (no compiler on the laptop), so
+      **read the compile output** first.
+- [ ] **Wheels up** (pet on a box, wheels in the air). One wheel at a time, from
+      "Python in UNO Q container" (`python3 tools/deploy.py --python`):
+      ```
+      from arduino.app_utils import Bridge
+      import time
+      Bridge.call("motors", 150, 0); time.sleep(0.2); Bridge.call("motors", 150, 0); time.sleep(0.2)
+      ```
+      Each call must come within 300 ms or the watchdog stops it: that's the point.
+      Check the left wheel turns **forwards**. Then `(0, 150)` for the right wheel.
+      If a wheel turns backwards, flip `LEFT_MOTOR_SIGN` / `RIGHT_MOTOR_SIGN` in
+      `src/settings.py` (or swap its two wires at the Maker Drive).
+- [ ] **Both wheels** at `(150, 150)`, then `(255, 255)`: **watch the matrix and the
+      app log for a board reset** (the face disappears or the sketch restarts). If it
+      resets, change the motor power (see Wiring).
+- [ ] **Watchdog test:** `Bridge.call("motors", 150, 150)` once and nothing else: the
+      wheels must stop by themselves within about 0.3 s. Then, during a real drive,
+      stop the app (`arduino-app-cli app stop ...`): the wheels must stop.
+- [ ] **Light sensor:** `Bridge.call("light")` in room light, then with a hand over it.
+      Set `DARK_LEVEL` between the two readings.
+- [ ] On the floor, from the laptop: `python tests/send_command.py "turn left"`. If the
+      pet turns right, or keeps turning until the 6 s timeout, flip `YAW_SIGN`.
+- [ ] **cm per second:** `drive: forward 2 s`, measure how far it went (cm), divide by
+      2, and set `CM_PER_S`. Repeat once. Floor and desk may differ: use the demo's surface.
+- [ ] **Caps:** set `MAX_DRIVE_CM` (likely ~100 on the floor, less on a desk) and make
+      sure `MAX_DRIVE_S` (3 s) isn't stopping it sooner: raise it to about
+      MAX_DRIVE_CM / CM_PER_S + 0.5.
+- [ ] **Turn accuracy:** `turn: left 90` three times; if it overshoots, raise
+      `TURN_COAST_DEG`; if it stops short, lower it. Check `turn: right 45` and `spin`.
+- [ ] **Drive straight (KP):** `drive: forward 2 s` and watch the reply/log ("off
+      course"). Start at KP = 3:
+      - still curves → raise KP (5, 8);
+      - wiggles left-right → lower KP;
+      - straight but always a few degrees off → that's normal for a P controller (a
+        constant pull leaves a small steady error); fine for a demo.
+- [ ] **Stop:** start `drive: forward 3 s` and send `stop` after 1 s: it must stop at
+      once. Also try "please stop" (a stop word anywhere stops it).
+
+## 8. Demo check
 
 - [ ] `python src/pet.py`-style test from the laptop over MQTT: `text: Hi`, "yo put a
-      smiley up", "how are you", a shake, `face: sad` while dizzy.
+      smiley up", "how are you", a shake, `face: sad` while dizzy, then the professor's
+      script: "do a backflip" (must refuse), "drive forward" (must drive 20 cm),
+      "turn left", "spin around", "stop".
 - [ ] Set it as the power-up app (as MT2 did):
       `python3 tools/deploy.py --cmd "arduino-app-cli properties set default /home/arduino/ArduinoApps/desk-pet"`
 - [ ] Backup plan: if the model is too slow or broken, set `LLM = None`.

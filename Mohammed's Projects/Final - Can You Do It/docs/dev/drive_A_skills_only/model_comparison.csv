@@ -1,0 +1,7 @@
+model,test_set,quant,threads,run,rows,accuracy_pct,refusal_accuracy_pct,avg_response_s,peak_memory_mb,load_s,first_call_s,machine
+qwen,dev,Q4_K_M,4,1,17,58.8,75.0,0.2274,886,0.77,0.25,arm64 Darwin
+qwen,imu_dev,Q4_K_M,4,1,6,16.7,0.0,0.1551,886,0.77,0.25,arm64 Darwin
+qwen,drive_dev,Q4_K_M,4,1,8,37.5,100.0,0.2401,886,0.77,0.25,arm64 Darwin
+gemma,dev,Q4_K_M,4,1,17,41.2,75.0,0.398,1610,1.08,0.27,arm64 Darwin
+gemma,imu_dev,Q4_K_M,4,1,6,0.0,0.0,0.2655,1610,1.08,0.27,arm64 Darwin
+gemma,drive_dev,Q4_K_M,4,1,8,12.5,100.0,0.2399,1610,1.08,0.27,arm64 Darwin

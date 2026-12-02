@@ -8,6 +8,17 @@
 //                            [counter, ax, ay, az, gx, gy, gz, ...] in g and deg/s,
 //                            read at 100 Hz with +/-16 g and +/-2000 deg/s ranges
 // Both are registered with Bridge.provide_safe, so Python uses Bridge.call.
+//
+// ADDED for the wheels (2026-12-02; written before the hardware, tested on board day):
+//   motors(int left, int right)  wheel power -255..255 (negative = backwards) on the
+//                                Cytron Maker Drive, one channel per wheel:
+//                                  left  wheel = M1A D9, M1B D10 (MT2's pins, checked PWM)
+//                                  right wheel = M2A D5, M2B D6  (Luca's HW4 car's pins)
+//                                Like MT2's drive(): PWM one pin for one direction, the
+//                                other pin for the other direction, both 0 = stop.
+//   WATCHDOG: if no motors() call arrives for WATCHDOG_MS, loop() stops both wheels
+//             by itself: if Python, the Bridge or Linux dies mid-drive, the pet stops.
+//   light()                      the photoresistor on A0 (analogRead)
 
 #include "Arduino_LED_Matrix.h"
 #include "Arduino_RouterBridge.h"
@@ -18,6 +29,18 @@ const int MATRIX_ROWS = 8;
 const int MATRIX_COLS = 13;
 Arduino_LED_Matrix matrix;
 uint8_t frame[MATRIX_ROWS * MATRIX_COLS];
+
+// ---- Wheels (Cytron Maker Drive) and the watchdog ----
+const int LEFT_A = 9;     // Maker Drive M1A
+const int LEFT_B = 10;    // Maker Drive M1B
+const int RIGHT_A = 5;    // Maker Drive M2A
+const int RIGHT_B = 6;    // Maker Drive M2B
+const unsigned long WATCHDOG_MS = 300;   // Python refreshes every 50 ms; silence this long = stop
+unsigned long lastMotorCmd = 0;          // millis() of the last motors() call
+bool moving = false;                     // any wheel powered right now
+
+// ---- Light sensor ----
+const int LIGHT_PIN = A0;  // photoresistor + resistor as a voltage divider
 
 const uint8_t MPU_ADDR = 0x68;
 TwoWire *mpuWire = &Wire;
@@ -74,7 +97,39 @@ void draw_frame(String bits) {
   matrix.draw(frame);
 }
 
+// One wheel: PWM pin A to go forwards, pin B to go backwards, both 0 = stop.
+void setWheel(int pinA, int pinB, int power) {
+  power = constrain(power, -255, 255);
+  analogWrite(pinA, power > 0 ? power : 0);
+  analogWrite(pinB, power < 0 ? -power : 0);
+}
+
+void stopWheels() {
+  setWheel(LEFT_A, LEFT_B, 0);
+  setWheel(RIGHT_A, RIGHT_B, 0);
+  moving = false;
+}
+
+// Exposed to Python: set both wheels. Every call also resets the watchdog.
+void motors(int left, int right) {
+  lastMotorCmd = millis();
+  setWheel(LEFT_A, LEFT_B, left);
+  setWheel(RIGHT_A, RIGHT_B, right);
+  moving = (left != 0 || right != 0);
+}
+
+// Exposed to Python: the light level, 0 (dark) .. 1023 (bright).
+int light() {
+  return analogRead(LIGHT_PIN);
+}
+
 void setup() {
+  pinMode(LEFT_A, OUTPUT);
+  pinMode(LEFT_B, OUTPUT);
+  pinMode(RIGHT_A, OUTPUT);
+  pinMode(RIGHT_B, OUTPUT);
+  stopWheels();                // wheels off from the very start
+
   matrix.begin();
   matrix.clear();
 
@@ -85,6 +140,8 @@ void setup() {
   // handing Python a partial sample (that crashed the app once).
   Bridge.provide_safe("get_batch", get_batch);
   Bridge.provide_safe("draw_frame", draw_frame);
+  Bridge.provide_safe("motors", motors);
+  Bridge.provide_safe("light", light);
   delay(500);
 
   bool onWire = probe(Wire);
@@ -105,6 +162,11 @@ void setup() {
 
 void loop() {
   unsigned long now = millis();
+  // The watchdog runs on every pass, before anything else: no motor command
+  // for WATCHDOG_MS while a wheel is powered -> stop both wheels.
+  if (moving && now - lastMotorCmd > WATCHDOG_MS) {
+    stopWheels();
+  }
   if (now - lastSampleMillis < SAMPLE_INTERVAL_MS) {
     return;
   }

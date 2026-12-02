@@ -13,7 +13,7 @@ import types
 from arduino.app_utils import App
 
 import settings
-from hardware import RealIMU, RealMatrix
+from hardware import RealIMU, RealLight, RealMatrix, RealMotors
 from pet import Pet, load_translator
 
 # ---- Board settings: edit here ---------------------------------------------
@@ -32,10 +32,10 @@ settings.LLAMA_SERVER = "/app/.bin/llama-server"   # only for USE_SERVER
 args = types.SimpleNamespace(
     llm=LLM, server=USE_SERVER, rules_first=True, threads=THREADS,
     quant=settings.QUANT, confidence=settings.CONFIDENCE_METHOD,
-    low=settings.LOW_THRESHOLD, high=settings.HIGH_THRESHOLD, imu_replay=None)
+    low=settings.LOW_THRESHOLD, high=settings.HIGH_THRESHOLD, imu_replay=None, dark=False)
 
 translator = load_translator(args)       # None without a model (or if loading fails)
-pet = Pet(args, RealMatrix(), RealIMU(), translator)
+pet = Pet(args, RealMatrix(), RealIMU(), translator, motors=RealMotors(), light=RealLight())
 pet.start()
 
 # App Lab calls pet.step() over and over: one message, or one personality

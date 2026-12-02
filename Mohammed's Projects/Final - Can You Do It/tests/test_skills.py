@@ -1,5 +1,5 @@
 """Offline tests: whitelist, parser, multi-step, faces, grammar, baseline and
-the pet's "Did you mean...?" logic. No network and no model file needed.
+the pet's "...Want me to?" logic. No network and no model file needed.
 
 Run from the project folder:   python -m unittest discover tests -v
 """
@@ -87,7 +87,8 @@ class TestWhitelist(unittest.TestCase):
         self.assertRefused("text: " + "hi " * 50)          # 156 characters
 
     def test_whitelist_is_exactly_these(self):
-        self.assertEqual(set(SKILLS), {"text", "face", "clear", "report_imu", "report_mood", "reset_yaw"})
+        self.assertEqual(set(SKILLS), {"text", "face", "clear", "report_imu", "report_mood", "reset_yaw",
+                                       "drive", "turn", "spin", "stop"})
         self.assertEqual(set(ARGUMENTS), set(SKILLS))
 
     def test_report_skills_are_special_actions(self):
@@ -169,7 +170,8 @@ class TestGrammarAndPrompt(unittest.TestCase):
         here = os.path.dirname(os.path.abspath(__file__))
         test_messages = set()
         for name in ["commands.csv", "commands_hard.csv", "commands_dev.csv",
-                     "commands_imu.csv", "commands_imu_dev.csv"]:
+                     "commands_imu.csv", "commands_imu_dev.csv", "commands_v2.csv",
+                     "commands_hard_v2.csv", "commands_drive.csv", "commands_drive_dev.csv"]:
             with open(os.path.join(here, name), newline="") as f:
                 test_messages |= {row["message"].lower() for row in csv.DictReader(f)}
         for message, _ in llm.EXAMPLES:
@@ -280,7 +282,7 @@ class TestUnderstand(unittest.TestCase):
         model = FakeTranslator("face: happy", 0.3)
         decision = self.run_understand("smile!", model)
         self.assertIsNone(decision.command)
-        self.assertIn('Did you mean "face: happy"?', decision.reply)
+        self.assertIn('The closest thing I can do is "face: happy". Want me to?', decision.reply)
         self.assertEqual(decision.pending["command"], "face: happy")
         self.assertEqual(self.run_understand("yes", model, decision.pending).command, "face: happy")
 
@@ -481,6 +483,210 @@ class TestImuReadModes(unittest.TestCase):
             self.assertFalse(p.imu.snapshot()["calibrated"])     # idle() left it to the thread
         finally:
             settings.IMU_READ_MODE = old
+
+
+# ---------------------------------------------------------------------------
+# Wheels: commands, caps, keyword rules, the motor loop (simulated, fake clock)
+# ---------------------------------------------------------------------------
+import motion                                            # noqa: E402
+import skills                                            # noqa: E402
+
+
+class FakeClock:
+    """Simulated time: sleep() moves the clock forward instantly."""
+    def __init__(self):
+        self.t = 0.0
+
+    def __call__(self):
+        return self.t
+
+    def sleep(self, seconds):
+        self.t += seconds
+
+
+class TestDriveCommands(unittest.TestCase):
+    def test_units_become_seconds(self):
+        p = skills.plan_drive("forward 10 cm")
+        self.assertEqual((p["direction"], p["capped"]), (1, False))
+        self.assertAlmostEqual(p["seconds"], 10 / settings.CM_PER_S)
+        self.assertAlmostEqual(skills.plan_drive("backward 3 in")["seconds"], 3 * 2.54 / settings.CM_PER_S)
+        self.assertEqual(skills.plan_drive("backward 1 s")["direction"], -1)
+
+    def test_default_distance(self):
+        self.assertAlmostEqual(skills.plan_drive("forward")["seconds"], settings.DEFAULT_DRIVE_CM / settings.CM_PER_S)
+
+    def test_caps(self):
+        p = skills.plan_drive("forward 2 ft")                 # 61 cm, more than MAX_DRIVE_CM = 50
+        self.assertTrue(p["capped"])
+        self.assertLessEqual(p["seconds"], settings.MAX_DRIVE_S)
+        self.assertLessEqual(p["seconds"] * settings.CM_PER_S, settings.MAX_DRIVE_CM + 1e-9)
+        self.assertTrue(skills.plan_drive("forward 99 s")["capped"])
+        t = skills.plan_turn("right 720")
+        self.assertEqual((t["degrees"], t["capped"]), (-settings.MAX_TURN_DEG, True))
+        self.assertEqual(skills.plan_turn("left")["degrees"], settings.DEFAULT_TURN_DEG)
+
+    def test_bad_moves_are_refused(self):
+        for bad in ["drive: sideways", "drive: forward 0 cm", "drive: forward 5 miles", "turn: up", "turn: left 0"]:
+            actions, reply = run_command(bad)
+            self.assertNotEqual(reply, DONE_REPLY, bad)
+
+    def test_canonical_forms(self):
+        self.assertEqual(skills.canonical_step("turn: left"), "turn: left 90")
+        self.assertEqual(skills.canonical_step("drive: forward"), "drive: forward 20 cm")
+        self.assertEqual(skills.canonical_step("drive: forward 2.0 ft"), "drive: forward 2 ft")
+
+    def test_grammar_accepts_moves(self):
+        grammar = llm.build_grammar()
+        self.assertIn('cmd-drive ::= "drive: "', grammar)
+        self.assertIn("num ::=", grammar)
+
+
+class TestDriveRules(unittest.TestCase):
+    def test_moves(self):
+        self.assertEqual(baseline.translate("drive forward two feet"), "drive: forward 2 ft")
+        self.assertEqual(baseline.translate("turn right 45 degrees"), "turn: right 45")
+        self.assertEqual(baseline.translate("spin around"), "spin")
+        self.assertEqual(baseline.translate("do a backflip"), UNKNOWN)
+
+    def test_not_moves(self):
+        self.assertEqual(baseline.translate("go to sleep"), "face: sleepy")        # "go" without a direction
+        self.assertEqual(baseline.translate("turn off your face"), "clear")       # "turn" without left/right
+
+    def test_any_stop_word_stops(self):
+        for m in ["stop", "STOP!", "please halt", "freeze", "write STOP"]:
+            self.assertEqual(baseline.translate(m), "stop", m)
+            self.assertTrue(baseline.is_stop(m))
+
+    def test_stop_is_not_a_no(self):
+        self.assertNotIn("stop", pet.NO_WORDS)
+
+
+@unittest.skipUnless(os.path.exists(STANDING), "HW6 recordings not found")
+class TestMotorLoop(unittest.TestCase):
+    """The real motor-loop code on the simulated robot, in simulated time."""
+
+    def make(self, should_stop=lambda: None):
+        clock = FakeClock()
+        sim = hardware.SimRobot(clock=clock)
+        device = hardware.FakeIMU([(STANDING, 0, None)], sim=sim, clock=clock)
+        state = imu.ImuState()
+        for _ in range(30):                                   # 3 s still: the gyro calibrates
+            clock.sleep(0.1)
+            state.feed(device.read_batch())
+        motors = hardware.FakeMotors(sim)
+        driver = motion.Driver(motors, lambda: state.feed(device.read_batch()), state, should_stop,
+                               clock=clock, sleep=clock.sleep, log=lambda *a: None)
+        return clock, sim, driver
+
+    def test_turn_stops_at_the_angle(self):
+        _, sim, driver = self.make()
+        turned, reason = driver.turn(90)
+        self.assertIsNone(reason)
+        self.assertAlmostEqual(sim.heading, 90, delta=8)       # the sim has no coasting, so a bit short
+        self.assertEqual((sim.left, sim.right), (0, 0))        # stopped afterwards
+
+    def test_p_controller_keeps_it_straight(self):
+        _, sim, driver = self.make()
+        driver.drive(1, 2.0)
+        with_p = abs(sim.heading)
+        old_kp = settings.KP
+        settings.KP = 0.0
+        try:
+            _, sim2, driver2 = self.make()
+            driver2.drive(1, 2.0)
+        finally:
+            settings.KP = old_kp
+        self.assertLess(with_p, 5)                             # the weaker right wheel is corrected...
+        self.assertGreater(abs(sim2.heading), 3 * with_p)      # ...and without P it curves away
+
+    def test_stop_flag_ends_a_drive_early(self):
+        holder = {}
+        clock, sim, driver = self.make(should_stop=lambda: "you said stop" if holder["clock"]() > 3.5 else None)
+        holder["clock"] = clock
+        driven, reason, _ = driver.drive(1, 2.0)              # starts at t=3 s
+        self.assertEqual(reason, "you said stop")
+        self.assertLess(driven, 0.7)
+        self.assertEqual((sim.left, sim.right), (0, 0))
+
+    def test_motors_stop_after_an_error(self):
+        _, sim, driver = self.make()
+        def broken():
+            raise RuntimeError("sensor fell off")
+        driver.read_imu = broken
+        with self.assertRaises(RuntimeError):
+            driver.drive(1, 1.0)
+        self.assertEqual((sim.left, sim.right), (0, 0))        # the finally stopped them
+
+    def test_turn_gives_up_without_a_gyro(self):
+        _, sim, driver = self.make()
+        driver.read_imu = lambda: None                         # the gyro never changes
+        turned, reason = driver.turn(90)
+        self.assertIn("longer than", reason)
+        self.assertEqual((sim.left, sim.right), (0, 0))
+
+
+class TestPetStopping(unittest.TestCase):
+    class Screen:
+        def draw(self, bits):
+            pass
+
+    def make_pet(self):
+        args = type("A", (), {"rules_first": False, "llm": None})()
+        clock_sim = hardware.SimRobot()
+        return pet.Pet(args, self.Screen(), hardware.FakeIMU([], sim=clock_sim), translator=None,
+                       rng=random.Random(1), motors=hardware.FakeMotors(clock_sim))
+
+    def test_stop_word_newer_than_the_command_stops(self):
+        p = self.make_pet()
+        p.message_arrived = 10.0
+        old = pet.stop_requested_at
+        try:
+            pet.stop_requested_at = 9.0                        # an older stop: ignored
+            self.assertIsNone(p.should_stop())
+            pet.stop_requested_at = 10.5                       # a newer one: stop
+            self.assertEqual(p.should_stop(), "you said stop")
+        finally:
+            pet.stop_requested_at = old
+
+    def test_lost_connection_stops(self):
+        p = self.make_pet()
+        p.client = type("C", (), {"is_connected": lambda self: False})()
+        self.assertEqual(p.should_stop(), "I'm not connected to MQTT")
+
+    def test_stop_skips_the_model_in_every_mode(self):
+        model = FakeTranslator("drive: forward", 0.99)        # would say something else
+        for args in (Args, RulesFirstArgs):
+            self.assertEqual(pet.understand("please stop!", model, None, args, FakeClient(), now=0.0).command, "stop")
+        self.assertEqual(pet.understand("halt", None, None, Args, FakeClient(), now=0.0).command, "stop")
+
+    def test_dark_makes_it_sleepy(self):
+        per = personality.Personality(now=0.0, rng=random.Random(2))
+        self.assertEqual(per.face("happy", False, now=1.0, dark=True)[0], "sleepy")
+        self.assertEqual(per.face("happy", True, now=1.0, dark=True)[0], "dizzy")   # dizzy still wins
+
+
+class TestCantDo(unittest.TestCase):
+    """Physically impossible requests are refused at once, in every mode."""
+
+    def test_refused_in_every_mode_before_the_model(self):
+        model = FakeTranslator("spin", 0.99)                  # the model would guess something close
+        for translator, args in [(model, Args), (model, RulesFirstArgs), (None, Args), (None, RulesFirstArgs)]:
+            d = pet.understand("do a backflip", translator, None, args, FakeClient(), now=0.0)
+            self.assertIsNone(d.command)
+            self.assertIn("two wheels", d.reply)
+            self.assertIn("drive", d.reply)                   # lists what it can do
+            self.assertTrue(d.confused)
+
+    def test_stop_still_wins(self):
+        self.assertEqual(pet.understand("stop jumping", None, None, Args, FakeClient(), now=0.0).command, "stop")
+
+    def test_real_moves_are_not_blocked(self):
+        for m in ["drive forward", "turn left 45 degrees", "spin around", "go back 10 cm"]:
+            self.assertFalse(baseline.is_cant_do(m), m)
+
+    def test_ask_band_wording(self):
+        d = pet.understand("smile!", FakeTranslator("face: happy", 0.3), None, Args, FakeClient(), now=0.0)
+        self.assertEqual(d.reply, 'I\'m not sure I can do that. The closest thing I can do is "face: happy". Want me to?')
 
 
 if __name__ == "__main__":

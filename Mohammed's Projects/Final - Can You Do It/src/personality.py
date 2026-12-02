@@ -9,7 +9,8 @@ Which face shows (most important first):
   1. a command's result, for COMMAND_HOLD_S after the command
      (a new command always shows immediately, even if the pet is dizzy or sleepy)
   2. dizzy, while the motion sensor says the pet was shaken
-  3. sleepy, after SLEEPY_AFTER_S with no messages
+  3. sleepy, after SLEEPY_AFTER_S with no messages, or while it's dark
+     (the photoresistor reads below DARK_LEVEL)
   4. the face you last chose (or the greeting's happy face)
   ...and on top of 2-4, a blink every BLINK_MIN_S to BLINK_MAX_S seconds, for
   faces with open eyes.
@@ -50,17 +51,17 @@ class Personality:
     def is_sleepy(self, now):
         return now - self.last_message >= settings.SLEEPY_AFTER_S
 
-    def face(self, chosen, dizzy, now):
+    def face(self, chosen, dizzy, now, dark=False):
         """(face name, eyes closed?) to show right now.
 
         chosen: the face from the last command ("happy" if none); dizzy: from
-        the motion sensor.
+        the motion sensor; dark: from the light sensor.
         """
         if now < self.hold_until:
             return chosen, False                   # a command's result: leave it alone
         if dizzy:
             face = "dizzy"
-        elif self.is_sleepy(now):
+        elif self.is_sleepy(now) or dark:
             face = "sleepy"
         else:
             face = chosen

@@ -3,8 +3,12 @@
 It does the same job as src/llm.py (plain English -> command string or
 "unknown") using hand-written rules:
   1. split the message into parts at "and", "then" and commas
+  0. any stop word anywhere (stop, halt, freeze) -> stop, for the whole message
+     (the safe side: even "write STOP" stops)
   2. for each part, in this order:
        - "reset"/"zero" with "yaw"/"direction"/"heading" -> reset_yaw
+       - "spin" -> spin; a turn word + left/right -> turn; a drive word +
+         forward/back -> drive (with a number and unit if given)
        - words in quotes -> text: <those words>
        - a report keyword (tilt, angle, ... / mood, feel, ...) -> report_imu / report_mood
        - a text keyword (text, word, say, ...) followed by words -> text: <the words after it>
@@ -52,6 +56,82 @@ REPORT_MOOD_PHRASES = ["how are you"]
 # reset_yaw (only reachable by typing it or by these rules, never by the model)
 RESET_WORDS = ["reset", "zero"]
 YAW_WORDS = ["yaw", "direction", "heading"]
+
+# Moving: each skill's own words + up to 3 synonyms
+STOP_WORDS = ["stop", "halt", "freeze"]
+SPIN_WORDS = ["spin", "twirl"]
+TURN_WORDS = ["turn", "rotate", "pivot"]
+DRIVE_WORDS = ["drive", "go", "move", "roll", "back"]     # "back" for "back up"
+FORWARD_WORDS = ["forward", "forwards", "ahead", "straight"]
+BACKWARD_WORDS = ["backward", "backwards", "back", "reverse"]
+NUMBER_WORDS = {"a": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6,
+                "seven": 7, "eight": 8, "nine": 9, "ten": 10, "twelve": 12, "twenty": 20}
+UNIT_WORDS = {"cm": "cm", "centimeter": "cm", "centimeters": "cm", "centimetre": "cm",
+              "centimetres": "cm", "ft": "ft", "foot": "ft", "feet": "ft", "in": "in",
+              "inch": "in", "inches": "in", "s": "s", "sec": "s", "secs": "s",
+              "second": "s", "seconds": "s", "degree": "deg", "degrees": "deg"}
+
+
+# Things a small two-wheeled pet physically can't do, written from what the
+# robot is (two wheels on the ground, no arms, legs or wings, not waterproof),
+# not from the test sets. Any of these words -> refuse at once.
+# Left out on purpose, because they overlap real commands: walk / run (could
+# mean drive), dance (could mean spin), wave, push.
+CANT_DO_WORDS = [
+    "flip", "flips", "backflip", "backflips", "frontflip", "somersault", "cartwheel", "handstand",  # no legs
+    "jump", "jumps", "jumping", "hop", "leap", "climb", "climbing", "stairs",                       # no legs
+    "fly", "flying", "hover",                                                                       # no wings
+    "swim", "swimming", "dive",                                                                     # not waterproof
+    "grab", "lift", "carry", "throw", "catch", "kick", "fetch", "bring",                            # no arms
+]
+CANT_DO_PHRASES = ["pick up", "pick it up"]                                                         # no arms
+CANT_DO_REPLY = "I can't do that: I'm a little pet on two wheels, with no arms, legs or wings."
+
+
+def is_cant_do(message):
+    """True if the message asks for something a two-wheeled pet physically can't do."""
+    text = message.lower()
+    return any(w in CANT_DO_WORDS for w in _words(text)) or any(p in text for p in CANT_DO_PHRASES)
+
+
+def is_stop(message):
+    """True if the message contains a stop word anywhere (used for the stop flag too)."""
+    return any(w in STOP_WORDS for w in _words(message))
+
+
+def _amount(part):
+    """(number, unit) from words like "6 inches", "two feet", "45 degrees"; else (None, None)."""
+    tokens = re.findall(r"\d+(?:\.\d+)?|[a-z]+", part.lower())
+    for i, tok in enumerate(tokens):
+        number = float(tok) if tok[0].isdigit() else NUMBER_WORDS.get(tok)
+        if number is None or tok == "a" and i + 1 < len(tokens) and tokens[i + 1] not in UNIT_WORDS:
+            continue                                   # "a" only counts in "a foot"
+        unit = UNIT_WORDS.get(tokens[i + 1]) if i + 1 < len(tokens) else None
+        return f"{number:g}", unit
+    return None, None
+
+
+def _move_command(part):
+    """spin / turn / drive if this part asks to move, else None."""
+    words = _words(part)
+    if any(w in SPIN_WORDS for w in words):
+        return "spin"
+    if any(w in TURN_WORDS for w in words) and ("left" in words or "right" in words):
+        side = "left" if "left" in words else "right"
+        number, unit = _amount(part)
+        return f"turn: {side} {number}" if number and unit in (None, "deg") else f"turn: {side}"
+    if any(w in DRIVE_WORDS for w in words):
+        if any(w in FORWARD_WORDS for w in words):
+            direction = "forward"
+        elif any(w in BACKWARD_WORDS for w in words):
+            direction = "backward"
+        else:
+            return None                                # "go to sleep" is not a drive
+        number, unit = _amount(part)
+        if number and unit in ("cm", "ft", "in", "s"):
+            return f"drive: {direction} {number} {unit}"
+        return f"drive: {direction}"
+    return None
 
 
 def _words(text):
@@ -115,6 +195,10 @@ def _keyword_command(part):
 
 def translate(message):
     """Plain English -> command string (e.g. "text: Hi ; face: happy") or "unknown"."""
+    if is_stop(message):
+        return "stop"                                  # always first, for the whole message
+    if is_cant_do(message):
+        return UNKNOWN                                 # physically impossible: refuse
     commands = []
     # Split at commas, "and then", "then" and "and", keeping the original
     # capitals in each part (they matter for text)
@@ -124,6 +208,7 @@ def translate(message):
             continue
         command = (_reset_command(original)
                    or (_text_command(original) if _quoted(original) else None)   # quotes win
+                   or _move_command(original)
                    or _report_command(original)
                    or _text_command(original)
                    or _keyword_command(original))

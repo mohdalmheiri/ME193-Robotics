@@ -27,3 +27,18 @@ Note on C: neither dev set had a "say" -> `report_imu` mistake even before the
 change (that confusion showed up in test rows only), so the dev sets can't confirm
 that specific fix; the gain is general. `report_mood` is still described as
 "say how the pet feels".
+
+## Wheels (2026-12-02), judged on dev + imu_dev + `tests/commands_drive_dev.csv`
+
+| Folder | Prompt | dev: Q / G | imu_dev: Q / G | drive_dev: Q / G | Together | Kept? |
+|---|---|---|---|---|---|---|
+| `drive_A_skills_only/` | drive, turn, spin, stop in grammar + prompt | 10 / 7 | 1 / 0 | 3 / 1 | 22 | (start; used in run 5) |
+| `drive_B_with_examples/` | A + "advance 30 centimeters" and "swing left by 120 degrees" examples | 8 / 5 | 3 / 0 | 4 / 2 | 22 | no (a tie) |
+
+With B, Gemma started using the drive example for unrelated messages ("open the
+garage door" → `drive: forward 30 cm`), and Qwen answered several text and face rows
+with `report_mood`.
+
+`cant_do_check/` (after run 5): the "can't do" list + the new "ask" wording, on the
+drive and dev sets (rules, qwen, rules+qwen). No dev row contains a "can't do" word;
+the only answer that changed is "do a backflip" in rules+qwen: `spin` -> `unknown`.

@@ -28,7 +28,7 @@ import numpy as np
 
 import settings
 from skills import (DESCRIPTIONS, MAX_STEPS, MAX_TEXT_CHARS, MODEL_ARGUMENTS, STEP_SEPARATOR,
-                    TEXT_CHARS, UNKNOWN)
+                    TEXT_CHARS, UNKNOWN, Pattern)
 
 
 # ---------------------------------------------------------------------------
@@ -70,6 +70,8 @@ def build_grammar():
         names.append(rule)
         if arg is None:                                   # e.g. clear
             rules.append(f"{rule} ::= {_gbnf_literal(skill)}")
+        elif isinstance(arg, Pattern):                    # e.g. turn: left 45
+            rules.append(f"{rule} ::= {_gbnf_literal(skill + ': ')} {arg.gbnf}")
         elif arg == "words":                              # e.g. text: <words>
             rules.append(f"{rule} ::= {_gbnf_literal(skill + ': ')} words")
         else:                                             # e.g. face: one of a list
@@ -87,6 +89,8 @@ def build_grammar():
         "command ::= " + " | ".join(names),
         *rules,
         f"words ::= {_gbnf_char_class(first_chars)} {_gbnf_char_class(TEXT_CHARS)}{{0,{MAX_TEXT_CHARS - 1}}}",
+        # a number for the moving skills: up to 3 digits, optional decimals (2, 45, 2.5)
+        'num ::= [0-9] [0-9]? [0-9]? ("." [0-9] [0-9]?)?',
     ]
     return "\n".join(lines) + "\n"
 
@@ -100,6 +104,8 @@ def _describe_skills():
     for skill, arg in MODEL_ARGUMENTS.items():
         if arg is None:
             usage = skill                          # e.g. "clear"
+        elif isinstance(arg, Pattern):
+            usage = f"{skill}: {arg.usage}"        # e.g. "turn: <left|right> [<degrees>]"
         elif arg == "words":
             usage = f"{skill}: <words>"            # e.g. "text: <words>"
         else:
@@ -120,7 +126,8 @@ SYSTEM_PROMPT = (
 # rows (tests/commands*.csv) not just word for word but in meaning, so the
 # test checks the model instead of copying. Three earlier examples were too
 # close to test rows and were replaced (see docs/lab_log.md, 2026-11-25).
-# Two prompt changes were tried on the dev set and not kept (2026-11-26).
+# Two prompt changes were tried on the dev set and not kept (2026-11-26), and
+# neither were drive/turn examples (2026-12-02, a tie); see docs/dev/README.md.
 # tests/test_skills.py checks that every answer here is a valid command.
 EXAMPLES = [
     ("let everyone know: BRB", "text: BRB"),

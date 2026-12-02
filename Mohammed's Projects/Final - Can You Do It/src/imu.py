@@ -48,6 +48,8 @@ class Orientation:
 
     def __init__(self):
         self.pitch = self.roll = self.yaw = 0.0
+        self.turned = 0.0                        # total turning since start, never wrapped
+                                                 # (a 360° spin reads 360, not 0): for turns
         self.calibrated = False
         self.bias = (0.0, 0.0, 0.0)              # the gyro's own offset, deg/s
         self._sum = [0.0, 0.0, 0.0]              # gyro totals while calibrating
@@ -83,7 +85,9 @@ class Orientation:
         # roll turns about the x axis, pitch about the y axis
         self.roll = w * (self.roll + gx * DT) + (1 - w) * g_roll
         self.pitch = w * (self.pitch + gy * DT) + (1 - w) * g_pitch
-        self.yaw += gz * DT
+        turn = settings.YAW_SIGN * gz * DT       # YAW_SIGN: so that turning left counts positive
+        self.turned += turn
+        self.yaw += turn
         self.yaw = (self.yaw + 180.0) % 360.0 - 180.0   # keep it between -180 and 180
 
     def reset_yaw(self):
@@ -145,6 +149,7 @@ class ImuState:
         with self.lock:
             o = self.orientation
             return {"calibrated": o.calibrated, "pitch": o.pitch, "roll": o.roll, "yaw": o.yaw,
+                    "turned": o.turned,
                     "shaking": self.shaking, "dizzy": self.dizzy, "dizziness": self.dizziness,
                     "shake_mg": self.last_peak_mg}
 

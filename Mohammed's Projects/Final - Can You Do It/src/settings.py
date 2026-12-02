@@ -22,14 +22,14 @@ QUANT = "Q4_K_M"
 # combined from its token probabilities by CONFIDENCE_METHOD ("product",
 # "min" or "mean"; see llm.confidence). Then:
 #   below LOW_THRESHOLD              -> treated as "unknown": confused face + polite refusal
-#   LOW_THRESHOLD to HIGH_THRESHOLD  -> the pet asks "Did you mean ...?"
+#   LOW_THRESHOLD to HIGH_THRESHOLD  -> the pet asks "...Want me to?"
 #   HIGH_THRESHOLD and above         -> the pet acts
 # Compared in tests/evaluate.py (docs/confidence_methods.csv).
 CONFIDENCE_METHOD = "product"
 LOW_THRESHOLD = 0.2
 HIGH_THRESHOLD = 0.5
 
-# How long a "Did you mean ...?" question waits for "yes" before it's forgotten
+# How long a "...Want me to?" question waits for "yes" before it's forgotten
 PENDING_SECONDS = 30
 
 # Working memory for one conversation, in tokens. The prompt is ~300-400
@@ -124,3 +124,44 @@ STEP_SECONDS = 0.1          # the main loop checks for messages this often
 LLAMA_SERVER = os.environ.get("LLAMA_SERVER", "llama-server")
 SERVER_PORT = 8089
 SERVER_START_TIMEOUT_S = 180   # loading a model on the board can take a while
+
+# ---------------------------------------------------------------------------
+# Wheels (src/motion.py). Added 2026-12-02 for the professor's "drive forward"
+# demo. Everything marked CALIBRATE is measured on board day (docs/board_day.md).
+# ---------------------------------------------------------------------------
+# Safety caps: every move is limited, whatever was asked. A bigger request
+# drives the cap, and the reply says so.
+MAX_DRIVE_CM = 50           # longest drive (pick tomorrow: ~100 on the floor, less on a desk)
+MAX_DRIVE_S = 3.0           # and never longer than this, whatever the distance
+                            # (with CM_PER_S = 20, 3 s is 60 cm: raise both together)
+MAX_TURN_DEG = 360          # largest turn (also what "spin" turns)
+MAX_TURN_S = 6.0            # a turn gives up after this long (e.g. the gyro isn't working)
+DEFAULT_DRIVE_CM = 20       # "drive forward" with no distance
+DEFAULT_TURN_DEG = 90       # "turn left" with no angle
+
+CM_PER_S = 20.0             # CALIBRATE: how far the pet drives in 1 s at DRIVE_SPEED
+DRIVE_SPEED = 150           # motor power for driving, 0-255 (MT2's latch used 150)
+TURN_SPEED = 130            # motor power for turning in place
+KP = 3.0                    # CALIBRATE: driving straight, motor power added/taken per degree off course
+TURN_COAST_DEG = 5.0        # CALIBRATE: stop turning this many degrees early (it coasts)
+MOTOR_TICK_S = 0.05         # the motor loop: read the gyro, adjust, refresh the motors (20 Hz)
+# The sketch stops the motors by itself if no motor command arrives for 300 ms
+# (WATCHDOG_MS in board_app/sketch/sketch.ino), so MOTOR_TICK_S must stay well below that.
+
+# Directions. CALIBRATE: flip a sign if that wheel runs backwards, or if a left
+# turn makes yaw go negative.
+LEFT_MOTOR_SIGN = 1
+RIGHT_MOTOR_SIGN = 1
+YAW_SIGN = 1                # +1: turning left counts as positive degrees
+
+SPIN_DIZZY_S = 3.0          # after "spin": how long the dizzy face shows
+
+# Light sensor (photoresistor on A0, read through a voltage divider: 0-1023)
+DARK_LEVEL = 200            # CALIBRATE: below this the pet gets sleepy (dark)
+LIGHT_POLL_S = 1.0          # read the light this often
+
+# The laptop's simulated robot (src/hardware.py SimRobot): a pretend 2-wheel pet
+SIM_MAX_CM_S = 34.0         # wheel speed at full power (255): gives ~20 cm/s at DRIVE_SPEED
+SIM_TRACK_CM = 12.0         # distance between the two wheels
+SIM_RIGHT_WEAKER = 0.08     # the right wheel is 8% weaker, so the pet curves without the P controller
+SIM_LIGHT = 800             # pretend light reading (bright); --dark makes it 50

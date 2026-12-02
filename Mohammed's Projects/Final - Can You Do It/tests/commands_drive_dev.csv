@@ -1,0 +1,9 @@
+message,expected,category
+creep backward 5 inches,drive: backward 5 in,drive
+head backwards for 2 seconds,drive: backward 2 s,drive
+go ahead a little,drive: forward,drive
+pivot to the right 60 degrees,turn: right 60,turn
+do a full circle,spin,spin
+"that's enough, stop moving",stop,stop
+teleport to Paris,unknown,ood
+make a left and say HI,turn: left ; text: HI,multi

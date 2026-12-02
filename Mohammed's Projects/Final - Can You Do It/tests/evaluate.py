@@ -1,6 +1,6 @@
 """Compare the translators (keyword rules, Qwen, Gemma) on the test sets.
 
-Two test sets, always reported separately:
+Test sets, always reported separately (see TEST_SETS below):
   main  tests/commands.csv       30 rows; most contain the obvious keyword
   hard  tests/commands_hard.csv  15 rows; clear meaning, obvious keywords missing
 
@@ -45,7 +45,7 @@ sys.path.insert(0, os.path.join(PROJECT, "src"))    # so we can import the pet's
 
 import settings                                      # noqa: E402
 from llm import CONFIDENCE_METHODS, confidence       # noqa: E402
-from skills import STEP_SEPARATOR, UNKNOWN           # noqa: E402
+from skills import STEP_SEPARATOR, UNKNOWN, canonical_step   # noqa: E402
 
 TEST_SETS = {
     "main": os.path.join(HERE, "commands.csv"),
@@ -56,8 +56,14 @@ TEST_SETS = {
     # The IMU skills (added 2026-11-26), kept apart from the earlier sets
     "imu": os.path.join(HERE, "commands_imu.csv"),
     "imu_dev": os.path.join(HERE, "commands_imu_dev.csv"),     # judging prompt changes only
+    # The wheels (2026-12-02, a spec change): v2 copies of main/hard with expected
+    # answers updated only where driving makes a row in-domain, plus drive sets
+    "main_v2": os.path.join(HERE, "commands_v2.csv"),
+    "hard_v2": os.path.join(HERE, "commands_hard_v2.csv"),
+    "drive": os.path.join(HERE, "commands_drive.csv"),
+    "drive_dev": os.path.join(HERE, "commands_drive_dev.csv"),  # judging prompt changes only
 }
-DEFAULT_SETS = ["main", "hard", "imu"]
+DEFAULT_SETS = ["main_v2", "hard_v2", "imu", "drive"]          # run 5 onwards (runs 1-4: main, hard[, imu])
 DOCS = os.path.join(PROJECT, "docs")
 WARMUP_MESSAGE = "say hello to the class"            # not in either test set
 THRESHOLDS = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
@@ -76,6 +82,7 @@ def normalize(command):
     """
     steps = []
     for step in command.split(";"):
+        step = canonical_step(step)        # "turn: left" -> "turn: left 90", "2.0 ft" -> "2 ft"
         name, _, arg = step.partition(":")
         arg = " ".join(arg.split()).lower().strip(" .!?'\"")
         steps.append((name.strip().lower(), arg))
@@ -111,6 +118,11 @@ def worker(name, quant, threads, runs, test_sets, server=False):
         model_only = lambda m: model.translate(m)[:2]         # (command, token probabilities)
         if rules_first:
             def translate(m):
+                # The same order as the pet (pet.understand): stop and "can't do" first
+                if baseline.is_stop(m):
+                    return "stop", {"raw": [1.0], "decision": [1.0]}
+                if baseline.is_cant_do(m):
+                    return UNKNOWN, {"raw": [1.0], "decision": [1.0]}
                 rule = baseline.translate(m)
                 if rule != UNKNOWN:
                     # A rule matched: the pet acts on it, so count it as certain

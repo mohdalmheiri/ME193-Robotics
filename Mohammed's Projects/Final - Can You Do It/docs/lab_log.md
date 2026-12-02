@@ -363,3 +363,123 @@ rules-first mode; the models rarely use the motion skills; the models answer `un
 much more since run 4.
 
 From here, no behaviour changes until the board.
+
+## 2026-12-02: Spec change: the pet gets wheels (run 5)
+
+**Why the spec changed:** at office hours, the professor said he'll talk to the pet
+over MQTT, ask for something impossible like "do a backflip" (it must say it
+can't), and then "drive forward" (it must actually drive). So the pet gets two TT
+motors through a Cytron Maker Drive. Today is simulation only; the hardware comes tomorrow.
+
+**What was built**
+- Skills `drive` (forward/backward + cm/ft/in/s; default 20 cm), `turn` (left/right +
+  degrees; default 90), `spin` (turn 360° then the dizzy face) and `stop`. The model only
+  writes the number and unit; Python converts (`src/skills.py`). Caps: `MAX_DRIVE_CM` (50
+  for now), `MAX_DRIVE_S` 3 s, 360°. A bigger request drives the cap and says so.
+- `src/motion.py`, the motor loop at 20 Hz: distance by timing (`CM_PER_S`), turns stopped
+  by the gyro (a separate turn counter that doesn't wrap at ±180°), and driving straight
+  with a P controller on yaw. In simulation (a weaker right wheel), 2 s of driving
+  ended 1.8° off course with P and 15.7° without. A pure P controller leaves about 2-3°
+  of steady error.
+- **Safety:**
+  - a stop flag raised in paho's thread for any message with a stop word, checked
+    every 50 ms
+  - "stop" caught first by the keyword rules in every mode
+  - the motors stop on a lost MQTT connection, any error (`finally`), and each move's
+    time limit
+  - a 300 ms watchdog in the sketch
+  - only a stop newer than the running command counts
+  - "stop" removed from the "no" words of "Did you mean…?"
+- **The gyro during moves:** read inside the motor loop in both IMU_READ_MODE settings, with a
+  lock so two fetches never overlap.
+- **Simulation:** `SimRobot` (position, heading, a weaker right wheel), `FakeMotors`, and
+  `FakeIMU` adding the simulated turning to the replayed gyro. `FakeLight` / `--dark`.
+- **Sketch:** Maker Drive channel 1 on D9/D10 (MT2) and channel 2 on D5/D6 (the pins of Luca's
+  HW4 two-motor car), `motors(int, int)`, the watchdog in `loop()`, and `light()` on A0.
+  **Not compiled yet:** there's no Arduino compiler on the laptop. Its Bridge function
+  shapes match working code (Luca's `void drive(int, int)`, MT2's `int latch(int)`).
+- **Photoresistor:** dark → sleepy (after dizzy in priority).
+- **Checks:** 80 unit tests, including the motor loop on the simulated robot in fake time
+  (the turn reaches its angle, P keeps it straight, the stop flag ends a drive, a crash
+  still stops the motors, a turn gives up without a gyro). Live over MQTT in rules mode,
+  all as expected:
+  - "drive forward two feet" → capped at 50 cm, and the reply says so
+  - "turn left" → 86°
+  - "do a backflip" → refused
+  - "stop" 1.2 s into a 3 s drive → stopped at 1.3 s
+  - "spin around" → 360° + the dizzy face
+
+  Board-app smoke test (stand-in Bridge): 10 motor commands in a 0.5 s drive, longest gap
+  0.06 s (watchdog 0.3 s), all from the main thread.
+
+**Problems along the way**
+- A drive queued before MQTT connected was refused ("not connected"). That's correct, but
+  the reply said "lost", so the wording was changed.
+- A live test hung, but because of my test script (a bare `wait` also waited for the pet),
+  not the pet.
+- `tests/commands_hard.csv` turned out to have Windows line endings from an earlier edit;
+  left unchanged.
+
+**Test sets for the spec change** (runs 1-4 and their files unchanged):
+- `commands_v2.csv`: one row changed, "drive forward two feet", `unknown` → `drive: forward 2 ft`.
+  `commands_hard_v2.csv`: no rows changed (none became in-domain).
+- `commands_drive.csv` (12 rows, including "do a backflip" → `unknown`) and
+  `commands_drive_dev.csv` (8 rows).
+- **Honest note:** the driving keyword rules were written after the drive test rows had been
+  listed in the plan, so their 100% on the drive set is optimistic. The dev rows were
+  written afterwards, with words the rules don't target.
+
+**Dev round:** A (the new skills only) 22 vs B (plus a drive and a turn example) 22, a tie,
+so B wasn't kept. B made Gemma answer unrelated messages with the drive example.
+
+**Run 5** (main_v2, hard_v2, imu, drive; 3 runs; load average 4-6):
+
+| Method | Main v2 | Hard v2 | IMU | Drive |
+|---|---|---|---|---|
+| Keyword rules | 90.0% | 20.0% | 80.0% | 100%* |
+| Qwen | 46.7% | 26.7% | 40.0% | 33.3% |
+| Gemma | 33.3% | 33.3% | 10.0% | 8.3% |
+| Rules first, then Qwen | 93.3% | 26.7% | 80.0% | 91.7% |
+
+- **Demo-critical:** in the demo mode (rules first, then Qwen), "do a backflip" isn't matched
+  by any rule, so Qwen answers `spin` at confidence 0.23. That's in the 0.2-0.5 band, so
+  the pet asks "Did you mean "spin"?" instead of refusing. In rules-only mode it's refused.
+- Rules first with thresholds, all 67 rows: 41 acted right, 3 wrong, 5 asked, 0 right refused.
+
+The board speed run (planned as run 5) becomes **run 6**.
+
+## 2026-12-02 (later): Making the professor's script work with the model
+
+**Decision (Mohammed):** the demo uses `--llm qwen --rules-first`, because the assignment
+requires running commands through an LLM on the UNO Q. `--rules-first` alone stays
+the backup.
+
+**Problem from run 5:** in that mode "do a backflip" isn't matched by any keyword rule,
+so Qwen answered `spin` (confidence 0.23), and the pet asked "Did you mean "spin"?"
+instead of refusing.
+
+**Fix 1, a "can't do" list** (`CANT_DO_WORDS` / `CANT_DO_PHRASES` in `src/baseline.py`):
+- **What's on it:** physical actions a two-wheeled pet with no arms, legs or wings, and not
+  waterproof, can't do (flip, backflip, jump, hop, climb, fly, swim, grab, lift, carry,
+  throw, catch, kick, fetch, "pick up"…). Written from the robot's abilities, not from
+  the test sets.
+- **Where it's checked:** right after the stop words, in every mode, before the rules and
+  the model. It refuses with the confused face and the list of what the pet can do.
+- **Left out on purpose:** walk, run, dance, wave and push, because they overlap real
+  commands.
+- **Checked on the dev sets:** no dev row contains a listed word. The only test row
+  containing one is "do a backflip", which is expected to be `unknown`.
+- **Known false refusals,** from trying sentences of my own: "flip your face to happy",
+  "show the word FLY". Documented, not tuned. "stop jumping" still stops (stop is checked first).
+
+**Fix 2, the "ask" band wording:** `I'm not sure I can do that. The closest thing I can do
+is "<command>". Want me to?` "yes please" and "please do" now count as yes. "go ahead"
+doesn't, because it's also a drive command.
+
+**Check** (drive + dev sets only; the other sets weren't rescored; the board run is run 6):
+- The only changed answer: "do a backflip" in rules+qwen, `spin` → `unknown`. The drive set
+  is now 12/12 for rules+qwen (the rules' drive-set score is optimistic, see above).
+- Live over MQTT in the demo mode: "do a backflip" → refused; "drive forward" → drove 20 cm;
+  "creep backward 5 inches" → Qwen offered "text: BRB" in the new wording (a silly
+  suggestion, but it asks instead of acting).
+- 84 unit tests pass.

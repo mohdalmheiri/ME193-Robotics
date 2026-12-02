@@ -15,7 +15,7 @@ Run from the project folder:
 With --llm, each message goes:
     message -> already a valid command? use it as is (no model needed)
             -> otherwise the model translates it ("thinking" in the status)
-            -> very unsure? refuse as unknown; unsure? ask "Did you mean ...?"
+            -> very unsure? refuse as unknown; unsure? ask "...Want me to?"
             -> skills.run_command(): the same whitelist check as Stage 1
 
     python src/pet.py --llm qwen --server   # through llama-server (the board fallback)
@@ -57,8 +57,9 @@ import baseline
 import settings
 from faces import face_frame
 from imu import ImuState, describe_orientation
+from motion import Driver
 from personality import Personality
-from skills import DONE_REPLY, UNKNOWN, is_command, refusal_actions, run_command
+from skills import CAN_DO, DONE_REPLY, UNKNOWN, is_command, refusal_actions, run_command
 
 # --- MQTT settings ---
 BROKER = "test.mosquitto.org"
@@ -72,18 +73,19 @@ STATUS_TOPIC = "ME193/q/mohammed/status"  # status goes out here (retained)
 STATUS_SECONDS = 5
 
 START_FACE = "happy"
-YES_WORDS = {"yes", "y", "yeah", "yep", "sure", "ok", "okay", "do it"}   # answer "Did you mean...?"
-NO_WORDS = {"no", "n", "nope", "nah", "cancel", "never mind", "nevermind", "stop"}
+YES_WORDS = {"yes", "y", "yeah", "yep", "sure", "ok", "okay", "do it", "yes please", "please do"}   # answer "...Want me to?"
+NO_WORDS = {"no", "n", "nope", "nah", "cancel", "never mind", "nevermind"}   # not "stop": that stops the wheels
 
 # --- Shared state, read by the status thread and changed by the main thread ---
 # The lock makes sure the status thread never reads it halfway through a change.
 # state is "idle", "thinking" (model running), "busy" (showing something) or "offline".
 # understood_as is the command the model turned the last message into (None in Stage 1 mode).
-# waiting_for is the command in an open "Did you mean ...?" question, or None.
+# waiting_for is the command in an open "...Want me to?" question, or None.
 # face is the face you last chose; showing is what's on the matrix right now
 # (it differs when the pet is dizzy, sleepy or thinking); dizzy comes from the IMU.
 state_lock = threading.Lock()
 pet_state = {"state": "idle", "face": START_FACE, "showing": START_FACE, "dizzy": False, "shake_mg": 0,
+             "light": None,
              "last_command": None, "understood_as": None, "waiting_for": None}
 
 commands = queue.Queue()    # thread-safe mailbox: paho thread puts, main thread gets
@@ -129,13 +131,26 @@ def on_disconnect(client, userdata, flags, reason_code, properties=None):
     print(f"MQTT: connection lost ({reason_code}), paho will keep trying to reconnect")
 
 
+# The stop flag: when the last message containing a stop word arrived (clock
+# seconds), or None. Set by paho's thread the moment the message arrives, so a
+# move in progress (which blocks the main thread) sees it within 50 ms.
+stop_requested_at = None
+
+
 def on_message(client, userdata, msg):
+    global stop_requested_at
     if msg.retain:
         # A retained command would be re-run on every reconnect; ignore those.
         print(f"MQTT: ignoring an old retained command: {msg.payload[:50]!r}")
         return
     text = msg.payload.decode("utf-8", errors="replace")   # bad bytes -> '?' instead of a crash
-    commands.put(text)                                      # main thread takes it from here
+    arrived = time.monotonic()
+    if baseline.is_stop(text):
+        # ANY message with a stop word stops the wheels at once (the safe side:
+        # even "write STOP"). No model, no queue: the motor loop checks this.
+        stop_requested_at = arrived
+        print(f"MQTT: stop word in {text[:40]!r}: stopping the wheels")
+    commands.put((text, arrived))                           # main thread takes it from here
 
 
 def make_client():
@@ -207,7 +222,7 @@ class Decision:
 
     command:  the command to run through the whitelist, or None to run nothing
     reply:    what to say when nothing runs (None when a command runs)
-    pending:  an open "Did you mean ...?" question, {"command", "expires"}, or None
+    pending:  an open "...Want me to?" question, {"command", "expires"}, or None
     confused: show the confused face when nothing runs
     """
     command: str | None = None
@@ -219,7 +234,7 @@ class Decision:
 def understand(message, translator, pending, args, client, now=None, on_thinking=None):
     """Decide what to do with one message (plain English or a command).
 
-    `pending` is the open "Did you mean ...?" question, if any. Every path
+    `pending` is the open "...Want me to?" question, if any. Every path
     returns a new value for it, and it also expires after PENDING_SECONDS, so
     the pet can never get stuck waiting for an answer:
       - "yes" runs the suggested command
@@ -232,6 +247,15 @@ def understand(message, translator, pending, args, client, now=None, on_thinking
     on_thinking: called just before the model runs (pet.py shows the thinking face).
     """
     now = time.monotonic() if now is None else now
+    if baseline.is_stop(message):
+        # "stop" always works the same way in every mode: keyword rules, no model.
+        set_state(understood_as="stop")
+        return Decision(command="stop")
+    if baseline.is_cant_do(message):
+        # Physically impossible for a two-wheeled pet ("do a backflip"): refuse at
+        # once, in every mode, before the rules or the model can guess something close.
+        set_state(understood_as=UNKNOWN)
+        return Decision(reply=f"{baseline.CANT_DO_REPLY} {CAN_DO}")
     if translator is None:
         if args.rules_first and not is_command(message):
             rule = baseline.translate(message)
@@ -293,7 +317,8 @@ def understand(message, translator, pending, args, client, now=None, on_thinking
         return Decision(command=UNKNOWN)
     if conf < args.high and is_command(command):
         question = {"command": command, "expires": now + settings.PENDING_SECONDS}
-        return Decision(reply=f'Did you mean "{command}"? Reply "yes" or "no".', pending=question)
+        return Decision(reply=f"I'm not sure I can do that. The closest thing I can do is "
+                              f'"{command}". Want me to?', pending=question)
     return Decision(command=command)                    # sure enough: act
 
 
@@ -314,12 +339,14 @@ def parse_args():
     parser.add_argument("--low", type=float, default=settings.LOW_THRESHOLD,
                         help="below this confidence, refuse as unknown (default: %(default)s)")
     parser.add_argument("--high", type=float, default=settings.HIGH_THRESHOLD,
-                        help="below this, ask 'Did you mean...?'; at or above, act (default: %(default)s)")
+                        help="below this, ask '...Want me to?'; at or above, act (default: %(default)s)")
     parser.add_argument("--rules-first", action="store_true",
                         help="try the keyword rules first and ask the model only if none match "
                              "(with --no-llm: keyword rules only)")
     parser.add_argument("--server", action="store_true",
                         help="run the model through llama-server (the board fallback)")
+    parser.add_argument("--dark", action="store_true",
+                        help="pretend the room is dark (the light sensor reads low)")
     parser.add_argument("--imu-replay", metavar="CSV",
                         help="replay this HW6/HW7 recording (default: the desk scenario in settings.py)")
     return parser.parse_args()
@@ -329,20 +356,27 @@ class Pet:
     """One desk pet. The same object runs on the laptop and on the board:
     only the matrix and IMU passed in differ (src/hardware.py)."""
 
-    def __init__(self, args, matrix, imu_device, translator, rng=None):
+    def __init__(self, args, matrix, imu_device, translator, rng=None, motors=None, light=None):
         self.args = args
         self.matrix = matrix
         self.imu_device = imu_device
         self.translator = translator                # None: no language model
+        self.motors = motors                        # None: no wheels attached
+        self.light = light                          # None: no light sensor
+        self.light_level = None                     # last light reading (0 dark .. 1023 bright)
+        self.last_light_read = 0.0
+        self.imu_lock = threading.Lock()            # two fetches never overlap (motor loop + IMU thread)
+        self.message_arrived = 0.0                  # when the message being handled arrived
         self.imu = ImuState()
         self.personality = Personality(time.monotonic(), rng)
-        self.pending = None                         # an open "Did you mean ...?" question
+        self.pending = None                         # an open "...Want me to?" question
         self.shown = None                           # (face, eyes closed) on the matrix now
         self.was_sleepy = False                     # sleepy just before the latest message
         self.client = None
         self.stop_event = threading.Event()
         self.last_imu_read = 0.0                    # for IMU_READ_MODE "step"
         self.imu_failed = False
+        self.driver = Driver(motors, self.read_imu, self.imu, self.should_stop) if motors else None
 
     # --- starting and stopping ---------------------------------------------
     def start(self):
@@ -384,9 +418,13 @@ class Pet:
             self.read_imu()
 
     def read_imu(self):
-        """Fetch every reading since the last time and process them."""
+        """Fetch every reading since the last time and process them. Called by
+        step() or the IMU thread (IMU_READ_MODE), and by the motor loop ~20
+        times a second during every move, in both modes. The lock makes sure
+        two fetches never run at the same time."""
         try:
-            self.imu.feed(self.imu_device.read_batch())
+            with self.imu_lock:
+                self.imu.feed(self.imu_device.read_batch())
             self.imu_failed = False
         except Exception as e:                      # a sensor problem must not kill the pet
             if not self.imu_failed:                 # say it once, not 10 times a second
@@ -410,11 +448,11 @@ class Pet:
         let the personality update the face. Never waits longer than that
         when idle."""
         try:
-            message = commands.get(timeout=settings.STEP_SECONDS)
+            message, arrived = commands.get(timeout=settings.STEP_SECONDS)
         except queue.Empty:
             self.idle()
             return
-        self.handle(message)
+        self.handle(message, arrived)
 
     def idle(self):
         now = time.monotonic()
@@ -428,11 +466,27 @@ class Pet:
         with state_lock:
             chosen = pet_state["face"]
         set_state(dizzy=snap["dizzy"], shake_mg=round(snap["shake_mg"]))   # shake_mg: for calibrating
-        face, closed = self.personality.face(chosen, snap["dizzy"], now)
+        dark = self.read_light(now)
+        face, closed = self.personality.face(chosen, snap["dizzy"], now, dark=dark)
         self.draw(face, closed)
 
-    def handle(self, message):
+    def read_light(self, now):
+        """Read the photoresistor about once a second; True if it's dark."""
+        if self.light is None:
+            return False
+        if now - self.last_light_read >= settings.LIGHT_POLL_S:
+            self.last_light_read = now
+            try:
+                self.light_level = self.light.read()
+                set_state(light=self.light_level)
+            except Exception as e:                  # a sensor problem must not kill the pet
+                print(f"Light read failed: {e!r}")
+                self.light_level = None
+        return self.light_level is not None and self.light_level < settings.DARK_LEVEL
+
+    def handle(self, message, arrived=None):
         now = time.monotonic()
+        self.message_arrived = now if arrived is None else arrived
         print(f"<- message: {message!r}")
         set_state(last_command=message[:100], understood_as=None)
         self.was_sleepy = self.personality.is_sleepy(now)
@@ -479,7 +533,7 @@ class Pet:
             if action.new_mood is not None:
                 set_state(face=action.new_mood)     # e.g. after "face: sleepy"
             if action.special:
-                reports.append(self.special(action.special))
+                reports.append(self.special(action))
             with state_lock:
                 face = pet_state["face"]
             # The command's result shows NOW, even if the pet is dizzy or
@@ -487,8 +541,9 @@ class Pet:
             self.draw(face, force=True)
         return reports
 
-    def special(self, name):
-        """The skills that need live data: they return the reply text."""
+    def special(self, action):
+        """The skills that need live data or the wheels: they return the reply text."""
+        name, p = action.special, action.params
         if name == "report_imu":
             return describe_orientation(self.imu.snapshot())
         if name == "report_mood":
@@ -496,7 +551,53 @@ class Pet:
         if name == "reset_yaw":
             self.imu.reset_yaw()
             return "OK, this direction is 0° now."
+        if name == "stop":
+            if self.motors:
+                self.motors.stop()                  # every move already ends stopped; this is extra
+            return "Stopped."
+        if name in ("drive", "turn", "spin") and self.driver is None:
+            return "I don't have wheels attached."
+        if name == "drive":
+            return self.do_drive(p)
+        if name in ("turn", "spin"):
+            return self.do_turn(p["degrees"], spin=(name == "spin"), capped=p.get("capped", False))
         raise ValueError(f"unknown special {name!r}")
+
+    def should_stop(self):
+        """Asked by the motor loop every tick: a reason to stop now, or None."""
+        if stop_requested_at is not None and stop_requested_at >= self.message_arrived:
+            return "you said stop"                  # only stops newer than this command count
+        if self.client is not None and not self.client.is_connected():
+            return "I'm not connected to MQTT"     # lost the connection (or never had it)
+        return None
+
+    def do_drive(self, p):
+        word = "forward" if p["direction"] > 0 else "backward"
+        print(f"   driving {word} for {p['seconds']:.1f} s (asked {p['asked']})")
+        driven, reason, _ = self.driver.drive(p["direction"], p["seconds"])
+        about = f"{driven:.1f} s (about {driven * settings.CM_PER_S:.0f} cm)"
+        if reason:
+            return f"I stopped early after {about}: {reason}."
+        if p["capped"]:
+            return (f"I only drive up to {settings.MAX_DRIVE_CM} cm or {settings.MAX_DRIVE_S:g} s "
+                    f"at a time, so I drove {word} {about} instead of {p['asked']}.")
+        return f"Drove {word} {p['asked']}."
+
+    def do_turn(self, degrees, spin=False, capped=False):
+        if not self.imu.snapshot()["calibrated"]:
+            # Turns are measured by the gyro: without it, don't move at all
+            return "My motion sensor is still calibrating: keep me still for a few seconds and ask again."
+        side = "left" if degrees > 0 else "right"
+        print(f"   turning {side} {abs(degrees):.0f}°")
+        turned, reason = self.driver.turn(degrees)
+        if reason:
+            return f"I stopped turning after {turned:.0f}°: {reason}."
+        if spin:
+            self.draw("dizzy", force=True)          # spinning makes it dizzy (the gyro alone wouldn't)
+            time.sleep(settings.SPIN_DIZZY_S)
+            return f"Whee! I spun around ({turned:.0f}°)."
+        note = f" (I only turn up to {settings.MAX_TURN_DEG}° at a time.)" if capped else ""
+        return f"Turned {side} {turned:.0f}°.{note}"
 
     def mood_text(self):
         """The report_mood reply."""
@@ -511,12 +612,14 @@ class Pet:
 
 
 def main():
-    from hardware import FakeIMU, FakeMatrix      # the laptop's simulated hardware
+    from hardware import FakeIMU, FakeLight, FakeMatrix, FakeMotors, SimRobot   # simulated hardware
     args = parse_args()
     playlist = [(args.imu_replay, 0, None)] if args.imu_replay else settings.REPLAY_SCENARIO
     matrix = FakeMatrix()
     translator = load_translator(args)          # None in Stage 1 / rules-only mode
-    pet = Pet(args, matrix, FakeIMU(playlist), translator)
+    sim = SimRobot()                            # a pretend two-wheeled pet
+    pet = Pet(args, matrix, FakeIMU(playlist, sim=sim), translator,
+              motors=FakeMotors(sim), light=FakeLight(50 if args.dark else settings.SIM_LIGHT))
     pet.start()
     try:
         while True:

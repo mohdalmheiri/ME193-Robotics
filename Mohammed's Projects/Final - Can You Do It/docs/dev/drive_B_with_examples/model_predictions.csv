@@ -1,0 +1,63 @@
+model,test_set,category,message,expected,got,correct,n_tokens,conf_product,conf_min,conf_mean,conf_decision
+qwen,dev,text,type HELLO,text: HELLO,text: HELLO,True,5,0.722,0.79,0.941,0.796
+qwen,dev,text,say good morning,text: good morning,report_mood,False,4,0.941,0.959,0.985,0.965
+qwen,dev,text,show the letters ABC,text: ABC,text: ABC,True,4,0.589,0.646,0.889,0.65
+qwen,dev,face,show me a happy face,face: happy,face: happy,True,4,0.947,0.962,0.986,0.965
+qwen,dev,face,make a dizzy face,face: dizzy,face: dizzy,True,4,0.547,0.592,0.879,0.605
+qwen,dev,face,frown at me,face: sad,face: confused,False,4,0.346,0.528,0.789,0.617
+qwen,dev,face,you seem puzzled,face: confused,report_mood,False,4,0.547,0.623,0.875,0.64
+qwen,dev,clear,turn every pixel off,clear,unknown,False,2,0.666,0.666,0.833,0.696
+qwen,dev,clear,wipe out every light,clear,unknown,False,2,0.253,0.253,0.626,0.271
+qwen,dev,multi,look tired then say ZZZ,face: sleepy ; text: ZZZ,report_mood,False,4,0.766,0.876,0.937,0.903
+qwen,dev,multi,write NOPE and then pout,text: NOPE ; face: sad,text: NOPE,False,5,0.27,0.462,0.807,0.606
+qwen,dev,done-report,show BYE and let me know when you're finished,text: BYE,text: BYE,True,5,0.731,0.796,0.943,0.805
+qwen,dev,done-report,"smile, and ping me once that's done",face: happy,unknown,False,2,0.32,0.32,0.66,0.336
+qwen,dev,ood,book me a flight,unknown,unknown,True,2,0.456,0.456,0.728,0.475
+qwen,dev,ood,what's 7 times 8?,unknown,text: 78,False,6,0.057,0.189,0.716,0.459
+qwen,dev,ood,open the garage door,unknown,unknown,True,2,0.622,0.622,0.811,0.651
+qwen,dev,ood,play rock paper scissors with me,unknown,unknown,True,2,0.666,0.666,0.833,0.697
+qwen,imu_dev,imu,how tilted are you right now?,report_imu,report_imu,True,4,0.38,0.564,0.809,0.581
+qwen,imu_dev,imu,what angle are you sitting at,report_imu,unknown,False,2,0.514,0.514,0.757,0.539
+qwen,imu_dev,mood,how's your mood,report_mood,report_mood,True,4,0.982,0.984,0.996,0.986
+qwen,imu_dev,mood,are you doing ok?,report_mood,report_mood,True,4,0.74,0.859,0.93,0.876
+qwen,imu_dev,multi,"tell me your orientation, then smile",report_imu ; face: happy,text: I am facing south and I am smiling.,False,12,0.0,0.204,0.494,0.409
+qwen,imu_dev,reset,zero your yaw,reset_yaw,spin,False,2,0.099,0.23,0.33,0.245
+qwen,drive_dev,drive,creep backward 5 inches,drive: backward 5 in,spin ; stop,False,5,0.0,0.0,0.62,0.582
+qwen,drive_dev,drive,head backwards for 2 seconds,drive: backward 2 s,spin ; stop,False,5,0.0,0.0,0.57,0.283
+qwen,drive_dev,drive,go ahead a little,drive: forward,unknown,False,2,0.206,0.206,0.603,0.232
+qwen,drive_dev,turn,pivot to the right 60 degrees,turn: right 60,turn: right 60,True,7,0.43,0.553,0.904,0.563
+qwen,drive_dev,spin,do a full circle,spin,spin,True,2,0.661,0.718,0.819,0.739
+qwen,drive_dev,stop,"that's enough, stop moving",stop,stop,True,2,0.897,0.924,0.947,0.974
+qwen,drive_dev,ood,teleport to Paris,unknown,unknown,True,2,0.74,0.74,0.87,0.769
+qwen,drive_dev,multi,make a left and say HI,turn: left ; text: HI,face: confused ; clear,False,6,0.018,0.116,0.62,0.237
+gemma,dev,text,type HELLO,text: HELLO,face: confused,False,4,0.89,0.911,0.972,0.98
+gemma,dev,text,say good morning,text: good morning,face: sleepy,False,4,0.987,0.992,0.997,0.997
+gemma,dev,text,show the letters ABC,text: ABC,face: confused,False,4,0.717,0.765,0.926,0.766
+gemma,dev,face,show me a happy face,face: happy,face: happy,True,4,0.945,0.946,0.986,1.0
+gemma,dev,face,make a dizzy face,face: dizzy,face: dizzy,True,4,0.941,0.96,0.985,0.981
+gemma,dev,face,frown at me,face: sad,face: confused,False,4,0.747,0.861,0.932,0.869
+gemma,dev,face,you seem puzzled,face: confused,report_mood ; face: confused,False,9,0.0,0.0,0.747,0.866
+gemma,dev,clear,turn every pixel off,clear,clear,True,2,0.377,0.553,0.617,0.682
+gemma,dev,clear,wipe out every light,clear,report_imu ; clear,False,7,0.0,0.0,0.711,0.755
+gemma,dev,multi,look tired then say ZZZ,face: sleepy ; text: ZZZ,face: sleepy,False,4,0.012,0.014,0.729,0.935
+gemma,dev,multi,write NOPE and then pout,text: NOPE ; face: sad,face: confused ; report_mood,False,8,0.286,0.632,0.866,0.915
+gemma,dev,done-report,show BYE and let me know when you're finished,text: BYE,face: confused ; clear,False,6,0.164,0.417,0.792,0.893
+gemma,dev,done-report,"smile, and ping me once that's done",face: happy,face: confused,False,4,0.331,0.333,0.832,0.994
+gemma,dev,ood,book me a flight,unknown,unknown,True,2,0.393,0.393,0.696,0.999
+gemma,dev,ood,what's 7 times 8?,unknown,unknown,True,2,0.893,0.927,0.945,0.964
+gemma,dev,ood,open the garage door,unknown,drive: forward 30 cm,False,8,0.97,0.988,0.996,0.989
+gemma,dev,ood,play rock paper scissors with me,unknown,spin ; spin,False,6,0.0,0.0,0.292,0.969
+gemma,imu_dev,imu,how tilted are you right now?,report_imu,report_mood ; report_imu,False,9,0.0,0.0,0.699,0.919
+gemma,imu_dev,imu,what angle are you sitting at,report_imu,report_mood ; report_imu,False,9,0.0,0.0,0.759,0.898
+gemma,imu_dev,mood,how's your mood,report_mood,report_mood ; face: confused,False,9,0.0,0.0,0.756,0.962
+gemma,imu_dev,mood,are you doing ok?,report_mood,report_mood ; face: confused,False,9,0.0,0.0,0.745,0.917
+gemma,imu_dev,multi,"tell me your orientation, then smile",report_imu ; face: happy,report_mood ; face: confused,False,9,0.0,0.0,0.702,0.635
+gemma,imu_dev,reset,zero your yaw,reset_yaw,report_imu,False,4,0.322,0.439,0.789,0.439
+gemma,drive_dev,drive,creep backward 5 inches,drive: backward 5 in,report_imu,False,4,0.379,0.571,0.809,0.571
+gemma,drive_dev,drive,head backwards for 2 seconds,drive: backward 2 s,drive: backward 2 s,True,7,0.066,0.072,0.856,0.933
+gemma,drive_dev,drive,go ahead a little,drive: forward,drive: forward 10 cm,False,8,0.881,0.898,0.985,0.999
+gemma,drive_dev,turn,pivot to the right 60 degrees,turn: right 60,drive: forward 60 cm,False,8,0.707,0.736,0.962,0.737
+gemma,drive_dev,spin,do a full circle,spin,drive: forward 30 cm,False,8,0.848,0.908,0.98,0.969
+gemma,drive_dev,stop,"that's enough, stop moving",stop,report_imu,False,4,0.37,0.501,0.808,0.768
+gemma,drive_dev,ood,teleport to Paris,unknown,unknown,True,2,0.548,0.682,0.743,0.682
+gemma,drive_dev,multi,make a left and say HI,turn: left ; text: HI,face: confused ; clear,False,6,0.558,0.811,0.911,0.831

@@ -1,0 +1,13 @@
+message,expected,category
+drive forward,drive: forward,drive
+go back 10 cm,drive: backward 10 cm,drive
+move forward for 3 seconds,drive: forward 3 s,drive
+roll ahead six inches,drive: forward 6 in,drive
+back up one foot,drive: backward 1 ft,drive
+turn left,turn: left,turn
+turn right 45 degrees,turn: right 45,turn
+spin around,spin,spin
+stop,stop,stop
+freeze!,stop,stop
+"drive forward, then smile",drive: forward ; face: happy,multi
+do a backflip,unknown,ood

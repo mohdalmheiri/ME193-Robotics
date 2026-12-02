@@ -26,6 +26,7 @@ Stage 1 is a laptop simulator with no model.
 - All hardware code stays in `src/hardware.py` (a Fake and a Real version of each part). The laptop (`src/pet.py` main) and the board (`board_app/python/main.py`) build the same `Pet` with different hardware classes; `board_app/python/*.py` are symlinks to `src/`, so never copy code into the board app.
 - The personality must never delay a command, and a command's result always shows immediately (even when dizzy or sleepy). On the board a model call blocks the main loop for seconds: never claim otherwise.
 - `reset_yaw` (and anything else in `HIDDEN_FROM_MODEL`) must stay out of the model's grammar and prompt.
+- Wheels safety (never weaken): every move capped (`MAX_DRIVE_CM`, `MAX_DRIVE_S`, `MAX_TURN_DEG`); any message with a stop word stops the wheels at once (paho-thread flag) and "stop" is caught by the keyword rules first in every mode; motors stop on MQTT loss, any error and each move's time limit; the sketch's 300 ms watchdog; no model call while the motors run. The model only writes numbers and units; Python converts.
 
 ## Language model (Stage 3 onward)
 
@@ -36,8 +37,9 @@ Stage 1 is a laptop simulator with no model.
 - Model files go in `models/` (ignored by git), downloaded with `src/download_models.py`.
 - Laptop timings are not board timings. Always say so next to speed numbers.
 - The few-shot examples in `src/llm.py` must never copy rows of the test or dev sets (a unit test checks this), nor paraphrase them.
-- Prompt changes are judged on the dev sets (`tests/commands_dev.csv`, `tests/commands_imu_dev.csv`) only, with the keep/drop rule decided before running. The main and hard sets are scored once per run, and earlier runs' files are kept in `docs/runN/` for before/after.
-- `--no-llm` and `--rules-first` (keyword rules without a model) are the demo backups.
+- Prompt changes are judged on the dev sets (`tests/commands_dev.csv`, `commands_imu_dev.csv`, `commands_drive_dev.csv`) only, with the keep/drop rule decided before running. The main and hard sets are scored once per run, and earlier runs' files are kept in `docs/runN/` for before/after.
+- The demo mode is `--llm qwen --rules-first` (the assignment needs the LLM on the UNO Q); `--rules-first` alone (and `--no-llm`) are the backups.
+- The "can't do" list (`CANT_DO_WORDS` in `src/baseline.py`) is written from the robot's abilities (two wheels, no arms/legs/wings), never tuned to test rows; it's checked right after stop words, before rules and model.
 
 ## README and repo rules
 
@@ -55,3 +57,5 @@ Stage 1 is a laptop simulator with no model.
 - Tell him how to test it himself, step by step, including sending a message from a web MQTT client and seeing the reply.
 - Say directly if something might not work or you're unsure.
 - Don't commit or push. He reviews and commits himself.
+
+- Spec changes get v2 copies of the test sets (only rows the change makes in-domain are edited, each listed in the lab log); older runs and test files stay as history.
