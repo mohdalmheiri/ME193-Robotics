@@ -202,11 +202,14 @@ def load_translator(args):
         backend = ServerTranslator if args.server else Translator
         print(f"Loading {args.llm} ({args.quant}, {args.threads} threads, "
               f"{'llama-server' if args.server else 'llama-cpp-python'}) ...")
+        start = time.perf_counter()
         translator = backend(args.llm, quant=args.quant, n_threads=args.threads)
-        # Warm-up: the first call reads the whole prompt and is the slowest.
-        # Do it now, so the first real message is quick.
+        # The whole startup, including reading the fixed prompt start (the slow part:
+        # ~35 s on the board at 4 threads). translator.load_seconds only times the file.
+        ready = time.perf_counter() - start
+        # Warm-up: one translation, so the first real message is as quick as the rest.
         _, _, seconds = translator.translate("say hello")
-        print(f"Model ready: loaded in {translator.load_seconds:.1f} s, warm-up {seconds:.1f} s.")
+        print(f"Model ready in {ready:.1f} s (file {translator.load_seconds:.1f} s), warm-up {seconds:.1f} s.")
         return translator
     except Exception as e:
         print("!" * 70)
@@ -231,7 +234,7 @@ class Decision:
     confused: bool = True
 
 
-def understand(message, translator, pending, args, client, now=None, on_thinking=None):
+def understand(message, translator, pending, args, client, now=None, on_thinking=None, waking=False):
     """Decide what to do with one message (plain English or a command).
 
     `pending` is the open "...Want me to?" question, if any. Every path
@@ -245,6 +248,8 @@ def understand(message, translator, pending, args, client, now=None, on_thinking
     With --rules-first, the keyword rules (src/baseline.py) get the first try
     at plain English; the model is only asked when no rule matches.
     on_thinking: called just before the model runs (pet.py shows the thinking face).
+    waking: the model is still loading. Keyword rules and typed commands work; a
+    message that would need the model gets "I'm still waking up" instead.
     """
     now = time.monotonic() if now is None else now
     if baseline.is_stop(message):
@@ -263,6 +268,12 @@ def understand(message, translator, pending, args, client, now=None, on_thinking
                 print(f"   rules: {rule!r}")
                 set_state(understood_as=rule)
                 return Decision(command=rule)           # keyword rules, no model
+        if waking and not is_command(message):
+            # The model is still loading (about 70 s on the board): say so
+            # instead of refusing something it will understand in a minute.
+            return Decision(reply="I'm still waking up (my language model is loading). "
+                                  "Simple commands work already; try that again in a minute.",
+                            confused=False)
         return Decision(command=message)                # Stage 1: run it as typed
 
     said = message.strip().lower().strip(".!")
@@ -360,7 +371,8 @@ class Pet:
         self.args = args
         self.matrix = matrix
         self.imu_device = imu_device
-        self.translator = translator                # None: no language model
+        self.translator = translator                # None: no language model (yet)
+        self.waking = False                         # True while the model loads in the background
         self.motors = motors                        # None: no wheels attached
         self.light = light                          # None: no light sensor
         self.light_level = None                     # last light reading (0 dark .. 1023 bright)
@@ -391,6 +403,34 @@ class Pet:
             threading.Thread(target=self.imu_loop, daemon=True).start()
         # (otherwise "step": idle() fetches the readings, see poll_imu)
         print(f"Pet is running. Send messages to {CMD_TOPIC}. Ctrl+C to quit.")
+
+    def load_model_in_background(self, args, loader=None):
+        """Load the language model in a background thread (about 70 s on the board).
+
+        Until it's ready the pet keeps answering: keyword rules and typed
+        commands work, /status says "waking_up", and the matrix shows the
+        sleepy face. Only one message is handled at a time on the main thread,
+        so the model is never used while it's half-loaded: self.translator is
+        only set once loading has finished.
+        """
+        loader = loader or load_translator
+        if args.llm is None:
+            loader(args)                            # prints which mode it's in; returns None
+            return None
+        self.waking = True
+        set_state(state="waking_up")
+
+        def work():
+            translator = loader(args)               # None if it failed (the pet says why)
+            self.translator = translator
+            self.waking = False
+            set_state(state="idle")
+            if self.client is not None:
+                self.client.publish(STATUS_TOPIC, status_json(), retain=True)
+
+        thread = threading.Thread(target=work, name="model-loader", daemon=True)
+        thread.start()
+        return thread
 
     def stop(self):
         self.stop_event.set()                       # ends the status thread (and the IMU thread, if used)
@@ -466,8 +506,14 @@ class Pet:
         with state_lock:
             chosen = pet_state["face"]
         set_state(dizzy=snap["dizzy"], shake_mg=round(snap["shake_mg"]))   # shake_mg: for calibrating
+        if hasattr(self.imu_device, "dropped_batches"):                    # the real sensor only
+            set_state(imu_dropped={"batches": self.imu_device.dropped_batches,
+                                   "readings": self.imu_device.dropped_readings})
         dark = self.read_light(now)
-        face, closed = self.personality.face(chosen, snap["dizzy"], now, dark=dark)
+        # While the model loads, the pet looks sleepy ("waking up"): passing
+        # dark=True gives the sleepy face, with dizzy and a command's result
+        # still taking priority.
+        face, closed = self.personality.face(chosen, snap["dizzy"], now, dark=dark or self.waking)
         self.draw(face, closed)
 
     def read_light(self, now):
@@ -499,7 +545,7 @@ class Pet:
 
         # Plain English -> command (or a question back), then the whitelist
         decision = understand(message, self.translator, self.pending, self.args, self.client,
-                              on_thinking=self.show_thinking)
+                              on_thinking=self.show_thinking, waking=self.waking)
         self.pending = decision.pending             # None unless we just asked a question
         set_state(state="busy", waiting_for=self.pending["command"] if self.pending else None)
         if decision.command is not None:
@@ -516,7 +562,7 @@ class Pet:
             print(f"Display failed: {e!r}")
             reply = "Sorry, something went wrong while I was doing that."
         self.personality.on_command_done(time.monotonic())
-        set_state(state="idle")
+        set_state(state="waking_up" if self.waking else "idle")
         self.client.publish(REPLY_TOPIC, reply)
         print(f"-> reply: {reply!r}")
         # Also publish status right away, so it's never up to 5 s out of date
@@ -616,11 +662,11 @@ def main():
     args = parse_args()
     playlist = [(args.imu_replay, 0, None)] if args.imu_replay else settings.REPLAY_SCENARIO
     matrix = FakeMatrix()
-    translator = load_translator(args)          # None in Stage 1 / rules-only mode
     sim = SimRobot()                            # a pretend two-wheeled pet
-    pet = Pet(args, matrix, FakeIMU(playlist, sim=sim), translator,
+    pet = Pet(args, matrix, FakeIMU(playlist, sim=sim), None,
               motors=FakeMotors(sim), light=FakeLight(50 if args.dark else settings.SIM_LIGHT))
-    pet.start()
+    pet.start()                                 # MQTT, status and the face first...
+    pet.load_model_in_background(args)          # ...then the model, without freezing the pet
     try:
         while True:
             pet.step()

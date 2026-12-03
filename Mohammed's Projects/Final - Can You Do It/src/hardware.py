@@ -171,15 +171,85 @@ class RealIMU:
     """
 
     FIELDS = 7                                    # counter + 6 values per reading
+    MAX_G = 16.0                                  # the sketch's ranges: +/-16 g ...
+    MAX_DPS = 2000.0                              # ... and +/-2000 deg/s
 
     def __init__(self):
+        check_axes(settings.IMU_AXES)             # refuse a setting no real mounting can give
         from arduino.app_utils import Bridge      # only exists on the board
         self.Bridge = Bridge
+        self.dropped_batches = 0                  # shown in the status as imu_dropped
+        self.dropped_readings = 0
 
     def read_batch(self):
         flat = list(self.Bridge.call("get_batch"))
-        return [tuple(flat[i + 1:i + self.FIELDS])           # skip the counter
-                for i in range(0, len(flat) - self.FIELDS + 1, self.FIELDS)]
+        # A batch must hold whole readings (7 numbers each). On board day one
+        # batch didn't: a counter value landed in a gyro slot (7119 deg/s) and
+        # could fake a shake. Drop the whole batch: it can't be lined up again.
+        if len(flat) % self.FIELDS:
+            self.dropped_batches += 1
+            self._log(f"dropped a batch of {len(flat)} numbers (not a multiple of {self.FIELDS})",
+                      self.dropped_batches)
+            return []
+        readings = []
+        for i in range(0, len(flat), self.FIELDS):
+            r = tuple(flat[i + 1:i + self.FIELDS])                # skip the counter
+            # Drop a reading the sensor can't physically produce
+            if max(abs(v) for v in r[:3]) > self.MAX_G or max(abs(v) for v in r[3:]) > self.MAX_DPS:
+                self.dropped_readings += 1
+                self._log(f"dropped an impossible reading {[round(v, 2) for v in r]}",
+                          self.dropped_readings)
+                continue
+            readings.append(remap_axes(r, settings.IMU_AXES))
+        return readings
+
+    @staticmethod
+    def _log(text, count):
+        """Print the first 5 drops, then every 50th, so a flood can't fill the log."""
+        if count <= 5 or count % 50 == 0:
+            print(f"IMU: {text} (total {count})")
+
+
+def check_axes(axes):
+    """Make sure IMU_AXES describes a real way of mounting the sensor.
+
+    Each of x, y, z must be used once, and the result must be a rotation, not a
+    mirror image: a turned sensor is still right-handed, so flipping one axis
+    alone (e.g. ("x", "y", "-z")) can't happen. A mirror would make the gyro
+    turn the opposite way to the accelerometer's tilt.
+    """
+    index = {"x": 0, "y": 1, "z": 2}
+    names = [a.lstrip("+-") for a in axes]
+    if len(axes) != 3 or sorted(names) != ["x", "y", "z"]:
+        raise ValueError(f"IMU_AXES must use x, y and z once each, got {axes!r}")
+    # Build the 3x3 matrix (one +1/-1 per row) and check its determinant is +1
+    m = [[0] * 3 for _ in range(3)]
+    for row, spec in enumerate(axes):
+        m[row][index[spec.lstrip("+-")]] = -1 if spec.startswith("-") else 1
+    det = (m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1])
+           - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
+           + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]))
+    if det != 1:
+        raise ValueError(f"IMU_AXES {axes!r} is a mirror image, not a rotation: "
+                         "flip the sign of one more axis (or swap two axes)")
+
+
+def remap_axes(reading, axes):
+    """Turn a sensor reading into the robot's axes (x forward, y left, z up).
+
+    reading: (ax, ay, az, gx, gy, gz) in the sensor's own axes.
+    axes:    e.g. ("-y", "x", "z"): robot x = minus sensor y, robot y = sensor x, ...
+    The same rearrangement applies to the accelerometer and the gyro.
+    """
+    index = {"x": 0, "y": 1, "z": 2}
+    accel, gyro = reading[:3], reading[3:]
+    out_a, out_g = [], []
+    for spec in axes:
+        sign = -1.0 if spec.startswith("-") else 1.0
+        i = index[spec.lstrip("+-")]
+        out_a.append(sign * accel[i])
+        out_g.append(sign * gyro[i])
+    return tuple(out_a + out_g)
 
 
 # ---------------------------------------------------------------------------

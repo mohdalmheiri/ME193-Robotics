@@ -689,5 +689,129 @@ class TestCantDo(unittest.TestCase):
         self.assertEqual(d.reply, 'I\'m not sure I can do that. The closest thing I can do is "face: happy". Want me to?')
 
 
+class TestImuAxes(unittest.TestCase):
+    """The IMU_AXES setting for the sensor taped to the deck."""
+
+    def test_identity_and_a_turned_sensor(self):
+        r = (0.1, 0.2, 0.9, 1.0, 2.0, 3.0)
+        self.assertEqual(hardware.remap_axes(r, ("x", "y", "z")), r)
+        # sensor turned 90 degrees on the deck: its -y points forward, its x points left
+        self.assertEqual(hardware.remap_axes(r, ("-y", "x", "z")), (-0.2, 0.1, 0.9, -2.0, 1.0, 3.0))
+
+    def test_rotations_are_accepted(self):
+        for axes in [("x", "y", "z"), ("-y", "x", "z"), ("y", "-x", "z"), ("-x", "-y", "z"), ("x", "-y", "-z")]:
+            hardware.check_axes(axes)                          # no error
+
+    def test_mirrors_and_typos_are_refused(self):
+        for axes in [("x", "y", "-z"), ("y", "x", "z"), ("x", "x", "z"), ("x", "y")]:
+            with self.assertRaises(ValueError):
+                hardware.check_axes(axes)
+
+    def test_real_imu_applies_the_setting(self):
+        class FakeBridge:
+            @staticmethod
+            def call(name):
+                return [1, 0.1, 0.2, 0.9, 1.0, 2.0, 3.0]
+        old = settings.IMU_AXES
+        settings.IMU_AXES = ("-y", "x", "z")
+        try:
+            real = hardware.RealIMU.__new__(hardware.RealIMU)  # skip __init__ (no Bridge here)
+            real.Bridge = FakeBridge
+            self.assertEqual(real.read_batch(), [(-0.2, 0.1, 0.9, -2.0, 1.0, 3.0)])
+        finally:
+            settings.IMU_AXES = old
+
+
+class TestBoardBuild(unittest.TestCase):
+    """board_app/build.py: the board gets real files, never symlinks (adb push copies links as links)."""
+
+    def test_build_has_real_files_identical_to_src(self):
+        import tempfile
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "board_app"))
+        import build
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, "board_app_build")
+            build.build(out)
+            src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src")
+            for name in ["pet.py", "settings.py", "skills.py", "motion.py", "hardware.py"]:
+                path = os.path.join(out, "python", name)
+                self.assertFalse(os.path.islink(path), name)
+                with open(path, "rb") as a, open(os.path.join(src, name), "rb") as b:
+                    self.assertEqual(a.read(), b.read(), name)
+            self.assertTrue(os.path.exists(os.path.join(out, "sketch", "sketch.ino")))
+            self.assertFalse(os.path.exists(os.path.join(out, "build.py")))        # laptop-only
+            self.assertFalse(os.path.exists(os.path.join(out, "deploy_pet.py")))
+
+
+class TestRealImuDropsBadData(unittest.TestCase):
+    """Misaligned batches and impossible readings never reach the shake/dizzy logic."""
+
+    def make(self, batch):
+        class FakeBridge:
+            @staticmethod
+            def call(name):
+                return list(batch)
+        real = hardware.RealIMU.__new__(hardware.RealIMU)     # skip __init__ (no Bridge here)
+        real.Bridge = FakeBridge
+        real.dropped_batches = real.dropped_readings = 0
+        return real
+
+    def test_misaligned_batch_is_dropped(self):
+        real = self.make([1, 0.1, 0.0, 1.0, 1.0, 2.0, 3.0, 2, 0.1, 0.0])   # 10 numbers, not 7 or 14
+        self.assertEqual(real.read_batch(), [])
+        self.assertEqual(real.dropped_batches, 1)
+
+    def test_impossible_reading_is_dropped(self):
+        good = [1, 0.1, 0.0, 1.1, -3.0, 2.0, 0.0]
+        bad = [2, 0.1, 0.0, 1.1, 7119.0, 2.0, 0.0]                         # 7119 deg/s: impossible
+        real = self.make(good + bad)
+        self.assertEqual(real.read_batch(), [(0.1, 0.0, 1.1, -3.0, 2.0, 0.0)])
+        self.assertEqual(real.dropped_readings, 1)
+
+    def test_still_at_1_15_g_calibrates(self):
+        state = imu.ImuState()
+        state.feed([(0.06, -0.06, 1.15, -3.0, 2.0, -0.2)] * 300)          # the board's real sensor at rest
+        self.assertTrue(state.snapshot()["calibrated"])
+
+
+class TestWakingUp(unittest.TestCase):
+    """While the model loads (about 70 s on the board) the pet keeps answering."""
+
+    def test_rules_still_work_while_waking(self):
+        d = pet.understand("please look happy", None, None, RulesFirstArgs, FakeClient(), now=0.0, waking=True)
+        self.assertEqual(d.command, "face: happy")
+        self.assertEqual(pet.understand("clear", None, None, Args, FakeClient(), now=0.0, waking=True).command, "clear")
+
+    def test_model_messages_get_waking_reply(self):
+        d = pet.understand("creep backward 5 inches", None, None, RulesFirstArgs, FakeClient(), now=0.0, waking=True)
+        self.assertIsNone(d.command)
+        self.assertIn("waking up", d.reply)
+        self.assertFalse(d.confused)
+
+    def test_background_load_sets_state_and_translator(self):
+        import threading
+        release = threading.Event()
+        model = FakeTranslator("face: happy", 0.9)
+
+        def slow_loader(args):
+            release.wait(5)                                    # pretend loading takes a while
+            return model
+
+        class Screen:
+            def draw(self, bits):
+                pass
+        args = type("A", (), {"rules_first": True, "llm": "qwen"})()
+        p = pet.Pet(args, Screen(), hardware.FakeIMU([]), translator=None, rng=random.Random(1))
+        thread = p.load_model_in_background(args, loader=slow_loader)
+        self.assertTrue(p.waking)
+        self.assertIsNone(p.translator)                       # never half-loaded
+        self.assertEqual(pet.pet_state["state"], "waking_up")
+        release.set()
+        thread.join(5)
+        self.assertFalse(p.waking)
+        self.assertIs(p.translator, model)
+        self.assertEqual(pet.pet_state["state"], "idle")
+
+
 if __name__ == "__main__":
     unittest.main()

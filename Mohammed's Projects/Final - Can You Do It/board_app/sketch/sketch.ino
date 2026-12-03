@@ -11,11 +11,12 @@
 //
 // ADDED for the wheels (2026-12-02; written before the hardware, tested on board day):
 //   motors(int left, int right)  wheel power -255..255 (negative = backwards) on the
-//                                Cytron Maker Drive, one channel per wheel:
-//                                  left  wheel = M1A D9, M1B D10 (MT2's pins, checked PWM)
-//                                  right wheel = M2A D5, M2B D6  (Luca's HW4 car's pins)
-//                                Like MT2's drive(): PWM one pin for one direction, the
-//                                other pin for the other direction, both 0 = stop.
+//                                Cytron Maker Drive, one channel per wheel, driven
+//                                "sign-magnitude" (one PWM pin + one direction pin):
+//                                  left  wheel = M1A <- D10 (PWM), M1B <- D12 (direction)
+//                                  right wheel = M2A <- D11 (PWM), M2B <- D13 (direction)
+//                                (pins chosen for the 3D-printed chassis, 2026-12-03, so
+//                                no wires sit above the LED matrix; ~10 and ~11 are PWM)
 //   WATCHDOG: if no motors() call arrives for WATCHDOG_MS, loop() stops both wheels
 //             by itself: if Python, the Bridge or Linux dies mid-drive, the pet stops.
 //   light()                      the photoresistor on A0 (analogRead)
@@ -30,11 +31,19 @@ const int MATRIX_COLS = 13;
 Arduino_LED_Matrix matrix;
 uint8_t frame[MATRIX_ROWS * MATRIX_COLS];
 
-// ---- Wheels (Cytron Maker Drive) and the watchdog ----
-const int LEFT_A = 9;     // Maker Drive M1A
-const int LEFT_B = 10;    // Maker Drive M1B
-const int RIGHT_A = 5;    // Maker Drive M2A
-const int RIGHT_B = 6;    // Maker Drive M2B
+// ---- Wheels (Cytron Maker Drive, sign-magnitude) and the watchdog ----
+// Maker Drive truth table, per channel (A = M1A/M2A, B = M1B/M2B):
+//   A LOW,  B LOW   -> brake          A HIGH, B LOW   -> forward
+//   A LOW,  B HIGH  -> backward       A HIGH, B HIGH  -> brake
+// The PWM goes into A and the direction into B. With B LOW, the "on" part of
+// each PWM pulse drives forward, so duty = speed. With B HIGH, the "on" part
+// is a BRAKE (HIGH/HIGH) and only the "off" part drives backward, so the duty
+// must be inverted: duty = 255 - speed. Careful: with B HIGH, duty 0 means
+// FULL SPEED BACKWARDS, so a stop must always set B LOW and duty 0 together.
+const int LEFT_PWM = 10;   // Maker Drive M1A
+const int LEFT_DIR = 12;   // Maker Drive M1B
+const int RIGHT_PWM = 11;  // Maker Drive M2A
+const int RIGHT_DIR = 13;  // Maker Drive M2B
 const unsigned long WATCHDOG_MS = 300;   // Python refreshes every 50 ms; silence this long = stop
 unsigned long lastMotorCmd = 0;          // millis() of the last motors() call
 bool moving = false;                     // any wheel powered right now
@@ -97,24 +106,30 @@ void draw_frame(String bits) {
   matrix.draw(frame);
 }
 
-// One wheel: PWM pin A to go forwards, pin B to go backwards, both 0 = stop.
-void setWheel(int pinA, int pinB, int power) {
+// One wheel, sign-magnitude: power -255..255 (negative = backwards).
+void setWheel(int pwmPin, int dirPin, int power) {
   power = constrain(power, -255, 255);
-  analogWrite(pinA, power > 0 ? power : 0);
-  analogWrite(pinB, power < 0 ? -power : 0);
+  if (power >= 0) {
+    digitalWrite(dirPin, LOW);        // forward (and stop, at power 0: LOW/LOW = brake)
+    analogWrite(pwmPin, power);       // duty = speed
+  } else {
+    digitalWrite(dirPin, HIGH);       // backward
+    analogWrite(pwmPin, 255 + power); // inverted duty: 255 - speed (power is negative)
+  }
 }
 
 void stopWheels() {
-  setWheel(LEFT_A, LEFT_B, 0);
-  setWheel(RIGHT_A, RIGHT_B, 0);
+  // Direction LOW and duty 0 on both wheels: LOW/LOW = brake.
+  setWheel(LEFT_PWM, LEFT_DIR, 0);
+  setWheel(RIGHT_PWM, RIGHT_DIR, 0);
   moving = false;
 }
 
 // Exposed to Python: set both wheels. Every call also resets the watchdog.
 void motors(int left, int right) {
   lastMotorCmd = millis();
-  setWheel(LEFT_A, LEFT_B, left);
-  setWheel(RIGHT_A, RIGHT_B, right);
+  setWheel(LEFT_PWM, LEFT_DIR, left);
+  setWheel(RIGHT_PWM, RIGHT_DIR, right);
   moving = (left != 0 || right != 0);
 }
 
@@ -124,10 +139,10 @@ int light() {
 }
 
 void setup() {
-  pinMode(LEFT_A, OUTPUT);
-  pinMode(LEFT_B, OUTPUT);
-  pinMode(RIGHT_A, OUTPUT);
-  pinMode(RIGHT_B, OUTPUT);
+  pinMode(LEFT_PWM, OUTPUT);
+  pinMode(LEFT_DIR, OUTPUT);
+  pinMode(RIGHT_PWM, OUTPUT);
+  pinMode(RIGHT_DIR, OUTPUT);
   stopWheels();                // wheels off from the very start
 
   matrix.begin();

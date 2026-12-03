@@ -1,5 +1,8 @@
 paho-mqtt==2.1.0      # MQTT over websockets; same version as the laptop and HW7's board app
 numpy==2.5.1          # language-model confidence (llm.py); the version HW7's Step Recorder
                       # installed and ran on this board (HW7 - How Many Steps/uno_q/python/requirements.txt)
-# llama-cpp-python is NOT listed yet: until it's proven to install on the board
-# (docs/board_day.md, step 3), a failed install would stop the whole app from starting.
+# llama.cpp for the language model: the project's own prebuilt ARM Linux build (PyPI only
+# has source code, which would compile on the board). Tested on this board 2026-12-03:
+# no "Illegal instruction", Qwen loads in about 70 s, 3-5 s a command (docs/lab_log.md).
+--extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
+llama-cpp-python==0.3.38

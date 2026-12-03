@@ -5,7 +5,9 @@ Run inside the app's container while the pet app is running (docs/board_day.md):
     docker exec desk-pet-main-1 /app/.cache/.venv/bin/python /app/python/bench.py --server --quant Q4_0
 
 Each thread count runs in its own process, so its peak memory is its own.
-commands.csv is a symlink to tests/commands.csv (the main test set).
+commands_v2.csv is a symlink to tests/commands_v2.csv (the main test set, v2).
+Every answer is also saved to /app/bench_answers_<threads>t.csv, to compare with
+the laptop's run 5 (tests/compare_board.py).
 """
 
 import argparse
@@ -38,22 +40,40 @@ def normalize(command):
 def one(threads, quant, server):
     """Run the main test set once with this many threads; print one JSON line."""
     from llm import ServerTranslator, Translator, confidence
-    rows = list(csv.DictReader(open(os.path.join(HERE, "commands.csv"), newline="")))
+    rows = list(csv.DictReader(open(os.path.join(HERE, "commands_v2.csv"), newline="")))
+    start = time.perf_counter()
     model = (ServerTranslator if server else Translator)("qwen", quant=quant, n_threads=threads)
+    ready_s = time.perf_counter() - start        # the whole startup, incl. reading the fixed prompt
+    # (model.load_seconds only times loading the file, not reading the prompt: on the
+    #  board that was 1.9 s of a ~65 s startup, so ready_s is the number that matters)
     first = model.translate("say hello to the class")[2]      # the first call, timed apart
-    times, right = [], 0
+    times, right, answers = [], 0, []
     for r in rows:
         got, probs, seconds = model.translate(r["message"])
         times.append(seconds)
-        right += normalize(got) == normalize(r["expected"])
+        ok = normalize(got) == normalize(r["expected"])
+        right += ok
+        answers.append({"message": r["message"], "expected": r["expected"], "got": got,
+                        "correct": ok, "conf_product": round(confidence(probs, "product"), 3),
+                        "seconds": round(seconds, 3)})
+    # Save every answer (outside python/, so a redeploy doesn't touch it)
+    out = f"/app/bench_answers_{threads}t{'_server' if server else ''}.csv"
+    try:
+        with open(out, "w", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=list(answers[0]), lineterminator="\n")
+            w.writeheader()
+            w.writerows(answers)
+    except OSError:
+        out = "(not saved: /app isn't writable here)"
     if hasattr(model, "close"):
         model.close()
     peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1000      # Linux: kB -> MB
     print(json.dumps({"threads": threads, "quant": quant, "server": server,
-                      "load_s": round(model.load_seconds, 1), "first_call_s": round(first, 2),
+                      "ready_s": round(ready_s, 1), "file_load_s": round(model.load_seconds, 1),
+                      "first_call_s": round(first, 2),
                       "avg_s": round(sum(times) / len(times), 2), "max_s": round(max(times), 2),
                       "right": right, "rows": len(rows),
-                      "peak_mb_python": round(peak)}))
+                      "peak_mb_python": round(peak), "answers_saved_to": out}))
 
 
 def main():

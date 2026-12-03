@@ -13,10 +13,14 @@ copies the real files, so the board runs exactly the code tested on the laptop.
   `.models/` (the GGUF file) and `.bin/` (llama-server, for the fallback).
   Inside the container they are `/app/.models` and `/app/.bin`.
 
-Deploy from the ArduinoApps kit (`desk-pet` is a symlink to this folder):
+Deploy with one command, from the project folder:
 
-    cd ~/Documents/GitHub/ArduinoApps
-    python3 tools/deploy.py desk-pet
+    python board_app/deploy_pet.py
+
+That runs `build.py` (makes `../board_app_build/` with real files instead of the `src/`
+symlinks: over USB, `adb push` copies symlinks as links, which arrive broken), removes
+leftover links on the board, then the ArduinoApps kit's unchanged `tools/deploy.py desk-pet`.
+The kit's `desk-pet` folder is a symlink to `board_app_build/`.
 
 It starts in keyword-rules mode (no model). Settings are at the top of `python/main.py`.
 The first-hour checklist is `../docs/board_day.md`.

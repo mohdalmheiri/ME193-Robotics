@@ -83,8 +83,19 @@ DIZZY_OFF = 0.15            # ...until it falls below this one (about 17 s after
 GYRO_WEIGHT = 0.98          # complementary filter: share of gyro vs gravity for pitch/roll
 BIAS_SECONDS = 2.0          # gyro averaged this long at startup, while still
 BIAS_MAX_GYRO_DPS = 20.0    # "still" during calibration: every gyro axis below this...
-BIAS_MAX_ACCEL_ERROR_G = 0.1  # ...and total acceleration within this of 1 g
+BIAS_MAX_ACCEL_ERROR_G = 0.25 # ...and total acceleration within this of 1 g. Was 0.1, but
+                              # the real MPU-6050 reads 1.10-1.15 g at rest (board day,
+                              # 2026-12-03), so it never counted as still and never calibrated.
 IMU_POLL_SECONDS = 0.1      # new readings are fetched this often (like MT2)
+
+# How the MPU-6050 sits on the robot (it's taped to the deck, so it may be turned).
+# The robot's axes: x = forward, y = left, z = up. Each entry says which SENSOR
+# axis points that way, with "-" if it points the opposite way. Applied to the
+# accelerometer and the gyro together, for the real sensor only (RealIMU).
+# Example: sensor's -y points forward, x points left, z up -> ("-y", "x", "z").
+# With this frame, a left turn makes yaw positive, so YAW_SIGN stays 1.
+# CALIBRATE each session (docs/board_day.md): flat, on its nose, on its side.
+IMU_AXES = ("x", "y", "z")
 # Where the readings are fetched:
 #   "step"    inside Pet.step(), on the main thread, between messages. This is how
 #             HW6 used the Bridge (Bridge.call only from the main loop). While a

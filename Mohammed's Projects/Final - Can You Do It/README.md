@@ -80,18 +80,28 @@ Broker `test.mosquitto.org`, **websockets on port 8080** (path `/mqtt`).
 
 ## Hardware
 
-- **UNO Q** (4 GB, four Cortex-A53 cores) with its built-in 8 x 13 LED matrix, powered from a power bank through an Arduino USB-C hub.
-- **Motion sensor:** an MPU-6050 on I2C, as in HW6 and MT2.
-- **Wheels:** two TT motors with wheels (no encoders) through a **Cytron Maker Drive**, one channel per wheel:
+- **UNO Q** (4 GB, four Cortex-A53 cores) with its built-in 8 x 13 LED matrix, powered from a power bank through an Arduino USB-C hub (or the laptop's USB-C while testing).
+- **Chassis:** 3D printed. The board sits on tape pads with a **6.5 mm gap behind it**, so the pads avoid the UNO Q's back connectors (they blocked the clip in the first test fit).
+- **Motion sensor:** an MPU-6050 on I2C, **taped (not glued) to the deck** on top of the robot. Its axes may be turned compared with before, so `IMU_AXES` in `settings.py` says which sensor axis points forward, left and up. It's checked each session, and the code refuses a mirror-image setting.
+- **Wheels:** two TT motors with wheels (no encoders) through a **Cytron Maker Drive**, one channel per wheel. The pins were chosen so no wires sit above the LED matrix:
 
-| Maker Drive | UNO Q | Why |
+| Maker Drive | UNO Q | Role |
 |---|---|---|
-| M1A, M1B (left wheel) | D9, D10 | MT2's pins, checked to be PWM (500 Hz) on the board |
-| M2A, M2B (right wheel) | D5, D6 | marked PWM (`~`), and the pins Luca's two-motor HW4 car used with this kind of driver; they stay clear of I2C and A0 |
-| GND | GND | shared ground |
+| M1A (left wheel) | D10 (PWM, `~10`) | speed |
+| M1B (left wheel) | D12 | direction |
+| M2A (right wheel) | D11 (PWM, `~11`) | speed |
+| M2B (right wheel) | D13 | direction |
+| power, GND | UNO Q 5 V, GND | the Maker Drive runs from the board's 5 V |
 
-- **Motor power:** MT2 ran one motor from the board's 5 V. **If two motors starting together reset the board, power the Maker Drive's VB+/VB− straight from the power bank or hub** (board day, step 7).
-- **Light sensor:** a photoresistor + resistor as a voltage divider on A0.
+- **Sign-magnitude drive:** one PWM pin sets the speed and one pin sets the direction. The Maker Drive's truth table:
+
+| A, B | low, low | high, low | low, high | high, high |
+|---|---|---|---|---|
+| Motor does | brake | forward | backward | brake |
+
+  Forward (direction LOW): the "on" part of each PWM pulse drives forward, so duty = speed. Backward (direction HIGH): the "on" part is a *brake* (high/high) and only the "off" part drives backward, so the sketch inverts the duty: **duty = 255 − speed**. With direction HIGH, duty 0 would mean *full speed backwards*. That's why every stop, including the watchdog's, sets **direction LOW and duty 0** together (low/low = brake). Python still just sends power from −255 to 255; only the sketch knows about this.
+- **Power warning:** two motors starting together can pull the board's 5 V down and reset it. Watch for that in the first motor test (board day, step 7).
+- **Light sensor:** a photoresistor + resistor as a voltage divider from **3.3 V** to A0 (the microcontroller's analog inputs read up to 3.3 V). It's off in `board_app/python/main.py` until wired, because an unconnected A0 can read "dark".
 - **On the laptop:** all of this is simulated (`FakeMatrix`, `FakeIMU` replaying HW6, `SimRobot` + `FakeMotors`, `FakeLight`; `--dark` for darkness).
 
 ## Files
@@ -141,7 +151,7 @@ python tests/evaluate.py                     # rules, qwen, gemma, rules+qwen on
 
 In a second terminal: `python tests/send_command.py "drive forward two feet"` (capped, and the reply says so), then "turn left", "spin around", "do a backflip", "how are you". To test "stop", send `"move forward for 3 seconds"` and, within a second, `"stop"`. From a web MQTT client use port **8081 with SSL** (browsers block plain `ws://`).
 
-**On the board:** follow [docs/board_day.md](docs/board_day.md): llama.cpp first, then the wheels (each alone, both, the watchdog, `CM_PER_S`, turns, `KP`). Deploy from `~/Documents/GitHub/ArduinoApps` with `python3 tools/deploy.py desk-pet` (its `desk-pet` folder is a symlink to `board_app/`).
+**On the board:** follow [docs/board_day.md](docs/board_day.md): llama.cpp first, then the wheels (each alone, both, the watchdog, `CM_PER_S`, turns, `KP`). Deploy with **one command**, from the project folder: `python board_app/deploy_pet.py`. It builds `board_app_build/` (real files instead of the `src/` symlinks), removes leftover links on the board, then runs the ArduinoApps kit's own `deploy.py desk-pet`. The kit's `desk-pet` folder is a symlink to `board_app_build/`. Never deploy `board_app/` directly: over USB, the links arrive broken.
 
 ## Tuning and notes
 
@@ -198,12 +208,12 @@ Driving is a **spec change** (your professor asked for it), so run 5 uses **v2**
 
 - **llama.cpp on the UNO Q:** the biggest model risk ([docs/board_day.md](docs/board_day.md), [docs/board_notes.md](docs/board_notes.md)).
 - **The new sketch code** (`motors()`, the watchdog, `light()`) **has never been compiled**: there's no Arduino compiler on the laptop, and App Lab compiles on the board.
-- **D5/D6 as PWM pins,** the motor power (board resets?), wheel directions, `YAW_SIGN`, `CM_PER_S`, `KP`, and the turn coasting.
+- **The sign-magnitude wiring on D10/D12 and D11/D13,** the motor power (board resets?), wheel directions, `IMU_AXES` for the taped sensor, `CM_PER_S`, `KP`, and the turn coasting.
 - **Bridge calls from a second thread** (`IMU_READ_MODE = "thread"`).
 
 ### Credits
 
-- **The pins for the second motor channel (D5/D6)** follow my teammate Luca's two-motor HW4 car (`HW4 - Door-to-door Service/ArduinoApps/mqtt-minifig-drive`, from [Lucalo44/ME193-Code](https://github.com/Lucalo44/ME193-Code/tree/main/Door2Door)), as does the idea of one PWM pin per direction for each wheel on this kind of driver. The motor code itself is written in the style of MT2's.
+- **The first wiring plan for the two wheels** (before the 3D-printed chassis) followed my teammate Luca's two-motor HW4 car ([Lucalo44/ME193-Code](https://github.com/Lucalo44/ME193-Code/tree/main/Door2Door)); details in the lab log (2026-12-02 and 2026-12-03).
 
 ### Licenses
 

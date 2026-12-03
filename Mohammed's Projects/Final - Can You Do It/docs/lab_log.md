@@ -483,3 +483,228 @@ doesn't, because it's also a drive command.
   "creep backward 5 inches" → Qwen offered "text: BRB" in the new wording (a silly
   suggestion, but it asks instead of acting).
 - 84 unit tests pass.
+
+## 2026-12-03: 3D-printed chassis test fit, new motor pins, board night (no motors)
+
+**Found during the chassis test fit** (and how each was fixed):
+- **Double-sided TT motor shafts collided** with each other in the middle: fixed with a
+  wider gap between the two motors.
+- **The UNO Q's back connectors blocked the clip:** fixed with a 6.5 mm gap behind the
+  board, on tape pads placed to avoid the connectors.
+- **A layer shift in one print:** printed with the SPEED profile on a crowded build plate.
+- **Wheel clearance:** a wheel rubbed at the front.
+- **Screw holes printed too tight.**
+- **A failed print:** parts came loose from the bed partway through.
+
+**Motor pins changed for the chassis,** so no wires sit above the LED matrix:
+- left wheel = D10 (PWM) + D12 (direction); right wheel = D11 (PWM) + D13 (direction).
+  D11 is marked `~11` on the silkscreen, so it's PWM-capable.
+- This is **sign-magnitude** drive into the Maker Drive (one PWM pin for speed, one pin for
+  direction), replacing the earlier plan of two PWM pins per wheel (D9/D10 and D5/D6).
+- **The first plan's history:** D9/D10 were MT2's pins; D5/D6 and the one-PWM-pin-per-direction
+  idea came from Luca's HW4 two-motor car. The README keeps one line crediting him for that
+  first wiring plan.
+- **The Maker Drive truth table:** A/B low/low = brake, high/low = forward, low/high =
+  backward, high/high = brake. With the direction pin (B) HIGH, the "on" part of each PWM
+  pulse is a brake, so the sketch inverts the duty for reverse: duty = 255 − speed. With
+  B HIGH, duty 0 would be full speed backwards, so every stop (including the watchdog's)
+  sets B LOW and duty 0 together. Python is unchanged (power −255..255).
+- **Power:** the Maker Drive is powered from the UNO Q's 5 V and GND pins. Watch for board
+  resets when both motors start (tomorrow).
+
+**The MPU-6050 is now taped (not glued) on the deck,** so it may sit turned compared with
+before. `IMU_AXES` in `settings.py` says which sensor axis points forward / left / up
+(robot axes x forward, y left, z up, so a left turn is positive yaw). It's applied to the
+real sensor only, and `RealIMU` refuses a mirror-image setting (a real mounting is always a
+rotation). The axes are found from raw readings: flat, on its tail, on its right side
+(board_day.md, A5). Four new unit tests.
+
+**Board settings for tonight** (`board_app/python/main.py`):
+- `WHEELS = False`: drive commands reply "I don't have wheels attached".
+- `LIGHT_SENSOR = False`: an unconnected A0 "floats" and could read as dark.
+- The photoresistor divider goes from 3.3 V (the analog inputs read up to 3.3 V).
+
+**Board-vs-laptop comparison:** `bench.py` now runs the v2 main set and saves every answer
+on the board. `tests/compare_board.py` lists every row that differs from the laptop's
+run 5 (Qwen, main_v2: 14/30 right).
+
+**Board checked read-only before any change:** hostname `Mohammed`, aarch64, 4 cores,
+3.7 GB memory (3.0 GB free), 2.7 GB free disk, Wi-Fi up; MT2's `safe-app` running (replaced
+by the pet tonight, with permission; it stays the power-up app).
+
+Tonight's checklist: `board_day.md` part A. Results go below as they come in.
+
+**Results, step A1 (deploy over USB):**
+- `hostname` → `Mohammed`.
+- **The sketch compiled and flashed on the first try** (sign-magnitude motors on D10/D12 and
+  D11/D13, the watchdog, `light()`). openocd flashed the STM32U585, then "sketch updated".
+- **The Python app then failed:** `ModuleNotFoundError: No module named 'settings'`.
+  - **Finding:** on the board, `python/settings.py`, `pet.py`, etc. were *symlinks* pointing at
+    `../../src/…`, a folder that doesn't exist there. The kit's `deploy.py` copies with
+    `scp -r` over Wi-Fi, and scp follows symlinks (copying the real files). But **over USB it
+    uses `adb push`, which copies symlinks as links**. So the symlink design only ever
+    worked over Wi-Fi. The earlier note that "deploy copies the real files" was true for
+    scp only.
+  - **Fix (deploy.py itself left unchanged):** `board_app/build.py` makes `board_app_build/`
+    (ignored by git), a copy of `board_app/` with every symlink replaced by the real file,
+    plus a check that no link remains. `board_app/deploy_pet.py` is the one deploy command:
+    build, delete leftover links in the app folder on the board (deploy.py never deletes,
+    and copying a file onto a broken link could write through it), then run the kit's
+    `deploy.py desk-pet`. The kit's `desk-pet` symlink now points at `board_app_build/`.
+    One unit test checks that the build has real files identical to `src/`.
+- **After the fix, the redeploy with `python board_app/deploy_pet.py` worked.** The sketch
+  compiled (13% of program space, 16% of memory), the pet started in keyword-rules mode,
+  and MQTT connected.
+- **Matrix:** the happy face showed and blinked (checked by eye).
+- **`text: Hi`** → `I am done`.
+- **`--status` read twice, 6 s apart:** the retained JSON arrived both times.
+- **`drive forward`** → `I don't have wheels attached. I am done` (`WHEELS = False`).
+- **Last Will:** `docker kill desk-pet-main-1` (a hard kill) → 25 s later the status was
+  `{"state": "offline"}`. **App Lab does not restart a killed container by itself**
+  (`Exited (137)`): it has to be started again.
+- **Odd sensor readings during A1** (the MPU-6050 loose on the table), to look at in A5:
+  - The status showed **`dizzy: true` for the first minutes after startup** with `shake_mg`
+    only 10-16 mg, then cleared by itself. Not yet explained: maybe the sensor was handled
+    while checking the matrix, or the first readings after the sensor wakes up are bad.
+  - **`report_imu` said pitch 69°** (not about 0° flat) and "turned 20° since start".
+
+**Motion sensor problems found and fixed during A1/A2** (sensor now taped flat, chip up,
+wires taped down):
+- **Startup dizziness:** Mohammed's idea was that the tilt filter starts at 0 and then
+  slides to the real angle. In the code, neither the tilt filter (set from gravity when the
+  calibration ends) nor the shake average (starts at the first reading) starts from 0.
+  Restarted with the sensor flat and untouched: no dizziness. The earlier dizziness was
+  most likely touching the sensor while it sat on its edge.
+- **The gyro never calibrated:** raw readings showed the sensor reads **1.10-1.15 g at
+  rest** (mean ax 0.06, ay −0.06, az 1.08 g), so it never passed the "within 0.1 g of 1 g"
+  stillness check. Fix: `BIAS_MAX_ACCEL_ERROR_G` 0.1 → 0.25.
+- **One misaligned batch:** the first raw read had a 7119 °/s gyro value (the sensor
+  tops out at 2000) and a 3.8 g reading on a still sensor. 7119 matched the sample counter
+  (about 71 s × 100 Hz after a restart), so a batch had been misaligned. A 5 s check right
+  after (130 batches) found no bad lengths and no impossible values, so it's rare. But one
+  bad batch can fake a shake or spoil the calibration. Fix: `RealIMU` drops batches whose
+  length isn't a multiple of 7, and readings beyond ±16 g / ±2000 °/s. It counts them
+  (`imu_dropped` in the status, and the log prints the first 5 and then every 50th).
+  Three new unit tests (92 in total).
+- **After a full redeploy** (sketch reflashed, sensor restarted): the gyro calibrated, with
+  no false dizziness from the first status on (`shake_mg` 7-11, `imu_dropped` 0/0).
+  `report_imu`: pitch −6°, roll −5° (the sensor's offsets plus any table tilt).
+- **The counter gaps** in a second process's reads are expected: the pet empties the same
+  buffer 10 times a second.
+
+**Results, step A2 (re-run slowly, with the description of each face given before sending
+it):** all ten commands replied as expected (sad, sleepy, dizzy, confused, happy,
+`text: HI`, the long scrolling text, `clear`, "do a backflip" → the polite refusal, happy).
+The matrix was watched by eye during this run.
+
+**Results, step A3 (llama.cpp on the board, 2026-12-03):**
+- The Qwen model was copied with `adb push` in 14 s (34 MB/s), and the size matched exactly
+  (491,400,032 bytes). It's visible in the container at `/app/.models/`.
+- **The app's Python environment has no `pip`** (App Lab makes it with `uv`), but `uv` is in
+  the container. The prebuilt ARM build installed with
+  `uv pip install --python /app/.cache/.venv/bin/python --no-build --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu llama-cpp-python==0.3.38`.
+  `--no-build` makes it fail instead of compiling if no prebuilt file matches. It downloaded
+  a 29.2 MB wheel plus diskcache, jinja2, markupsafe and typing-extensions. **No compiling.**
+- **The container:** Python 3.13.15, Debian 13 (glibc 2.41).
+- **It runs on the Cortex-A53, with no "Illegal instruction"** (the top risk, now cleared).
+  With 2 threads:
+  - **load 68.3 s** (the 0.5 GB file plus the one-time read of the fixed prompt start)
+  - "yo put a smiley up" → `face: happy` in **4.47 s**
+  - "turn left" → `turn: left` in **3.43 s**
+  - The same answers as the laptop. The laptop took 0.6 s to load and about 0.2 s a command,
+    so the board is about 20x slower per command.
+- **What it means for the demo:** start the pet at least 2 minutes before it's needed (load
+  plus warm-up), and expect 3-5 s of thinking face whenever the keyword rules don't match
+  and the model runs. The llama-server fallback (A3c) isn't needed.
+- This install is temporary (in the running container). It becomes permanent through
+  `requirements.txt` in A4b.
+
+**Results, step A4: the test set on the board = run 6** (Qwen alone, main_v2, 30 rows,
+Q4_K_M, 2026-12-03; the pet ran in rules-only mode meanwhile):
+
+| Threads | Per command, avg / slowest | Time to ready* | Peak memory (process) | Right |
+|---|---|---|---|---|
+| 1 | 7.09 s / 10.91 s | ≈ 125 s | 723 MB | 14/30 |
+| 2 | 4.52 s / 7.22 s | ≈ 65 s | 723 MB | 14/30 |
+| 4 | 3.19 s / 5.67 s | ≈ 35 s | 723 MB | 14/30 |
+
+- The board had about 3.0 GB available before and after; memory is not a limit.
+- **\* A measurement mistake:** `bench.py` reported `load_s` 1.8-1.9 s, but that only timed
+  loading the file (already in the page cache). The slow part is reading the fixed prompt
+  start (about 280 tokens) once at startup. "Time to ready" above = total run time minus the
+  31 timed commands. Fixed: `bench.py` now reports `ready_s` for the whole startup, and the
+  pet's log reports "Model ready in … s" the same way.
+- **1, 2 and 4 threads gave identical answers.**
+- **Board vs laptop (`compare_board.py`, 2 threads):** the same answer on 26 of 30 rows, the
+  same score (14). The 4 differences were all low-confidence close calls (0.02-0.34):
+  - "put "good morning" on the screen": board `text: GOOD MORNING` (right), laptop `text: BRB`
+  - "say hi and then smile": board `text: hi ; spin`, laptop right
+  - "act dizzy": board `spin`, laptop `unknown`
+  - "go nite nite": board `text: Nite Nite`, laptop `clear`
+- **`THREADS = 4` chosen:** fastest, and nothing else needs the CPU during a model call
+  (no motors, a still matrix). 2 is the fallback if the board feels sluggish.
+
+**Step A4b, the model in the pet:** `requirements.txt` now has
+`--extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu` and
+`llama-cpp-python==0.3.38`; `main.py` has `LLM = "qwen"`, `THREADS = 4`.
+
+**New: the pet answers while the model loads.** Before, `main.py` loaded the model *before*
+starting the pet, so for about 70 s there was no MQTT, a stale status, and an unchanging
+matrix. Now the pet starts first, and `Pet.load_model_in_background()` loads the model in a
+thread. Meanwhile `/status` says `"state": "waking_up"`, the matrix shows the sleepy face,
+keyword rules and typed commands work, and messages that need the model get "I'm still waking
+up…". `self.translator` is set only when loading is finished. 3 new unit tests (95 in total).
+
+**Redeploy result:**
+- `waking_up` for 35 s (18:22:23 → 18:22:58), with the sleepy face on the matrix.
+- "please look happy" during loading → `I am done`.
+- "creep backward 5 inches" during loading → the waking-up reply; after loading → Qwen
+  ("…closest thing I can do is "text: BRB". Want me to?").
+- `imu_dropped` 0/0.
+
+**Not proven yet:** that App Lab can install llama-cpp-python from `requirements.txt` on a
+fresh environment. The app's Python environment lives in `.cache/.venv` in the app folder on
+the board and survives deploys, and the llama files there are from the manual `uv` install
+(23:06 board time). The deploy log only said "Requirements already installed". The real test
+is to delete `.cache/` on the board and redeploy.
+
+**Proven: `requirements.txt` installs llama.cpp on its own.** The app was stopped, its
+`.cache/` deleted on the board (compose files, `installed_requirements.txt`, the sketch build
+cache, `.venv`; all generated by App Lab; `.models/` kept), and the app redeployed. App Lab
+created a fresh venv, resolved 7 packages, and **downloaded the 29.2 MB prebuilt
+llama-cpp-python 0.3.38 through the `--extra-index-url` line** (no compiling), plus numpy,
+paho-mqtt, diskcache, jinja2, markupsafe and typing-extensions. Then `Model ready in 35.8 s
+(file 2.0 s), warm-up 3.1 s`, and `waking_up` → `idle`. No manual install step is needed on a
+fresh board.
+
+**Responsiveness at THREADS = 4:** listened to the status and reply topics for 25 s while
+three messages that need the model were sent back to back (about 17 s of thinking):
+- **The periodic status kept its exact 5 s rhythm** (2.9, 8.0, 12.9, 18.0, 23.0 s), including
+  while `state` was `thinking`. MQTT (paho's thread) and the status thread aren't starved by
+  the model's 4 threads, because llama.cpp's work runs in C, outside Python's lock.
+- All three replies arrived; each request took about 6 s (3-4 s of model, plus the 2 s
+  confused face of the "Want me to?" question).
+- **The motion sensor:** the microcontroller keeps sampling at 100 Hz on its own core. In
+  `IMU_READ_MODE = "step"` the Python side processes the buffered readings after the call
+  (by design). `imu_dropped` stayed 0/0. **Decision: keep 4 threads.**
+
+**A5: shake, dizzy, yaw (passed).** The MPU-6050 was still loose on the table (taped down),
+so `IMU_AXES` stays `("x", "y", "z")` until it's taped on the deck tomorrow.
+- **Yaw drift standing still:** about 0° over about 20 minutes once the gyro bias had
+  calibrated.
+- **First turn tests (by hand, not controlled):** 90° left and back read 7° (probably not put
+  back in exactly the same place). 90° left read 121°, with `dizzy: true`: the sensor moved
+  around in my hand, and that motion went over the 300 mg shake threshold. That test didn't
+  say anything about the gyro's scale.
+- **Controlled turn:** the sensor lined up against a reference edge, yaw reset, turned slowly
+  to exactly 90° left: **`turned 85°`**. `report_imu` said pitch 19°. The raw accelerometer
+  agreed: mean ax −0.36 g, az 1.03 g, and atan2(0.36, 1.03) ≈ 19°. So the sensor really was
+  leaning (it read ax ≈ +0.06 g when flat earlier); the pitch code is right. Leaning 19°,
+  the z gyro sees cos 19° ≈ 0.95 of the turn, and 90° × 0.95 ≈ 85°. **The gyro scale is
+  correct.** On the deck, the axis setting and a flat mount remove this error.
+- **Shake:** shaken hard for about 3 s, then left alone. `dizzy: true` with the dizzy face,
+  then back to `false` and happy about 20 s after it was put down (the status updates every
+  5 s).
+- `imu_dropped` reached **3 batches, 0 readings** over about an hour: the filter threw away
+  a few misaligned batches, as designed. Keep watching it tomorrow; if it grows fast, look at
+  the Bridge batch reading again.

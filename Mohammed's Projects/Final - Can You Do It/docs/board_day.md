@@ -1,86 +1,121 @@
 # Board day: the first hours with the UNO Q
 
-A checklist, in order. The biggest risk comes first: whether llama.cpp runs on
-the board at all. Write every result (numbers, error messages) into
-`lab_log.md` as you go.
+Two parts:
+- **A. Tonight (no chassis, no motors):** deploy, MQTT, faces, llama.cpp, the test set, and
+  the motion sensor if it's wired.
+- **B. Tomorrow (with the chassis and motors):** the wheels, calibration, and the demo check.
 
-Commands marked **laptop** run in `~/Documents/GitHub/ArduinoApps`; the kit's
-`tools/deploy.py` finds the board over USB first, then Wi-Fi.
+Do one step at a time, and write every result (numbers, error messages) into `lab_log.md`
+as you go. Each step says **what you should see**.
 
-## Before the session (at home, on the laptop)
+Where the commands run:
+- **ArduinoApps:** in `~/Documents/GitHub/ArduinoApps` (the deploy kit; its
+  `desk-pet` folder is a symlink to this project's `board_app_build/`).
+- **Deploying is always one command, from the project folder:**
+  `python board_app/deploy_pet.py`. It builds `board_app_build/` (real files instead of the
+  `src/` symlinks), deletes leftover links on the board, then runs the kit's own
+  `deploy.py desk-pet`. Never run `deploy.py desk-pet` on its own: over USB, `adb push`
+  copies the symlinks as links, and the app fails with "No module named 'settings'".
+- **project:** in this project's folder, with the venv active (`source ../../.venv/bin/activate`).
 
-- [ ] `python -m unittest discover tests` passes, and the pet runs in simulation
-      (`python src/pet.py --llm qwen --rules-first`).
-- [ ] `models/qwen2.5-0.5b-instruct-q4_k_m.gguf` is downloaded. Also get the Q4_0
-      file for step 5: `python src/download_models.py qwen --quant Q4_0`.
-- [ ] Optional but recommended: build `llama-server` for the board now (step 4), so
-      the fallback is ready if step 3 fails.
+`tools/deploy.py` finds the board over USB first, then Wi-Fi. First, in every new
+terminal, let it find adb:
 
-## 1. Connect and check it's your board (5 min)
+    export PATH="$HOME/Library/Arduino15/packages/arduino/tools/adb/32.0.0:$PATH"
 
-- [ ] Plug in over USB. Let deploy.py find adb (it isn't on the PATH by default),
-      **laptop**:
-      `export PATH="$HOME/Library/Arduino15/packages/arduino/tools/adb/32.0.0:$PATH"`
-- [ ] **laptop**: `python3 tools/deploy.py --cmd "hostname; uname -m; nproc; free -m; df -h /home; cat /etc/os-release | head -3"`
-      - The hostname must be **your** board's: campus IPs get reused by classmates' boards.
-      - Expect `aarch64` and 4 cores. Write down the free memory, the free disk space
-        and the Debian version.
-- [ ] Deploy the pet (rules mode, no model). The later steps need its container to
-      be running. **laptop**: `python3 tools/deploy.py desk-pet`.
-      The board runs one app at a time, so check that nobody else needs the
-      board's current app first.
-- [ ] The face appears on the matrix and blinks. From the laptop:
-      `python tests/send_command.py "text: Hi"` → `I am done`.
+Board facts (checked 2026-12-03): hostname `Mohammed`, aarch64, 4 cores, 3.7 GB memory
+(3.0 GB free), 2.7 GB free disk, Wi-Fi up. Your MT2 `safe-app` was the running app
+(and stays the power-up app unless step B8 changes it).
 
-## 2. Copy the model to the board (5 min)
+---
 
-The model goes in a hidden folder at the top of the app (`.models/`), which
-deploy.py never copies or overwrites. Inside the container it's `/app/.models`.
+# A. Tonight: no motors
 
-- [ ] **laptop**: `python3 tools/deploy.py --cmd "mkdir -p ~/ArduinoApps/desk-pet/.models ~/ArduinoApps/desk-pet/.bin"`
-- [ ] Copy over USB with adb (or `scp` to the board's address over Wi-Fi):
-      `adb push "<project>/models/qwen2.5-0.5b-instruct-q4_k_m.gguf" /home/arduino/ArduinoApps/desk-pet/.models/`
-- [ ] Check the container sees it:
-      `python3 tools/deploy.py --cmd "docker exec desk-pet-main-1 ls -la /app/.models"`
+Settings in `board_app/python/main.py` for tonight (already set):
+- `WHEELS = False`: drive/turn/spin reply "I don't have wheels attached".
+- `LIGHT_SENSOR = False`: A0 isn't read (an unconnected pin can read "dark").
+- `LLM = None`: rules only, until step A3 shows llama.cpp works.
 
-## 3. Test llama-cpp-python: the prebuilt ARM version (10 min)
+## A1. Deploy, MQTT, retained status, Last Will (15 min)
 
-PyPI has no prebuilt llama-cpp-python, so a plain `pip install` would try to
-compile it on the board. The project's own index has a prebuilt ARM Linux build.
+- [ ] **ArduinoApps:** `python3 tools/deploy.py --cmd "hostname"` → **see:** `Mohammed`.
+      (Campus IPs get reused by classmates' boards, so always check.)
+- [ ] **project:** `python board_app/deploy_pet.py`
+      → **see:** it stops `safe-app`, copies the files, **compiles the sketch**, and starts.
+      This is the first compile of the new sketch (sign-magnitude motors, the
+      watchdog, `light()`): if it fails, copy the compiler error into the lab log and stop here.
+      The last log lines should include `MQTT: connected to test.mosquitto.org:8080 over websockets`.
+- [ ] Look at the matrix → **see:** the happy face, blinking every 3-7 s.
+- [ ] **project:** `python tests/send_command.py "text: Hi"` → **see:** `HI` on the matrix,
+      then the reply `I am done`.
+- [ ] **project:** `python tests/send_command.py --status`, wait 6 s, run it again
+      → **see:** a JSON status both times (`"state": "idle"`, `"face": "happy"`, ...). It
+      arrives at once, even though you only subscribe *after* it was sent: that's the
+      **retained** message.
+- [ ] **project:** `python tests/send_command.py "drive forward"` → **see:**
+      `I don't have wheels attached. I am done` (no motors tonight).
+- [ ] **Last Will.** Kill the app's container hard (no clean shutdown), **ArduinoApps:**
+      `python3 tools/deploy.py --cmd "docker kill desk-pet-main-1"`
+      → wait about 25 s, then **project:** `python tests/send_command.py --status`
+      → **see:** `{"state": "offline"}`. The broker published the Last Will because the pet
+      stopped answering its pings.
+      (If App Lab restarts the container by itself, you may see `idle` come back soon
+      after, which is fine. Write down which happened.)
+- [ ] Start it again if needed, **ArduinoApps:**
+      `python3 tools/deploy.py --cmd "arduino-app-cli app start /home/arduino/ArduinoApps/desk-pet"`
+      → **see:** `--status` back to `idle`.
+- [ ] App log any time, **ArduinoApps:**
+      `python3 tools/deploy.py --cmd "arduino-app-cli app logs /home/arduino/ArduinoApps/desk-pet --tail 30"`
 
-- [ ] Install it into the running app's Python (temporary: it's gone at the next
-      deploy, which is fine for a test), **laptop**:
+## A2. Every face on the matrix (5 min)
+
+- [ ] **project:** send each of these and look at the matrix:
+      ```
+      for m in "face: happy" "face: sad" "face: sleepy" "face: dizzy" "face: confused" "clear" "text: HI" "text: HELLO THERE FRIEND"; do
+        python tests/send_command.py "$m"; sleep 3; done
+      ```
+      → **see:** each face (the same drawings as `src/faces.py`), `clear` turns every
+      pixel off, `HI` stays still for 2 s, the long text scrolls once, and then the
+      chosen face comes back. Every reply is `I am done`.
+- [ ] `python tests/send_command.py "dance"` → **see:** the confused face for 2 s and a polite refusal.
+- [ ] `python tests/send_command.py "do a backflip"` → **see:** the confused face, and
+      "I can't do that: I'm a little pet on two wheels…".
+- [ ] Blinking: watch happy, sad or confused for 10 s → **see:** the eyes close for an
+      instant every 3-7 s. Sleepy and dizzy don't blink.
+- [ ] The **thinking** face only shows while the model runs: you'll see it in A5.
+
+## A3. llama.cpp on the board: load the model and time one command (20-40 min)
+
+**A3a. Copy the model** (the hidden `.models/` folder, which deploy.py never copies or
+overwrites; inside the container it's `/app/.models`):
+- [ ] **ArduinoApps:** `python3 tools/deploy.py --cmd "mkdir -p ~/ArduinoApps/desk-pet/.models ~/ArduinoApps/desk-pet/.bin"`
+- [ ] **project:** `adb push models/qwen2.5-0.5b-instruct-q4_k_m.gguf /home/arduino/ArduinoApps/desk-pet/.models/`
+      → **see:** about 491 MB transferred.
+- [ ] **ArduinoApps:** `python3 tools/deploy.py --cmd "docker exec desk-pet-main-1 ls -la /app/.models"`
+      → **see:** the .gguf file.
+
+**A3b. The prebuilt llama-cpp-python** (PyPI only has source code, which would compile
+on the board; the project's own index has a prebuilt ARM build):
+- [ ] Install it into the running app (temporary, gone at the next deploy), **ArduinoApps:**
       `python3 tools/deploy.py --cmd "docker exec desk-pet-main-1 /app/.cache/.venv/bin/pip install --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu llama-cpp-python==0.3.38"`
-      - If pip starts **compiling** ("Building wheel for llama-cpp-python"), stop it
-        (Ctrl+C). That means no prebuilt file matched. Go to step 4.
-- [ ] Load the model and translate one message:
-      `python3 tools/deploy.py --cmd "docker exec desk-pet-main-1 /app/.cache/.venv/bin/python -c \"import sys; sys.path.insert(0,'/app/python'); import settings; settings.MODELS_DIR='/app/.models'; import llm; t=llm.Translator('qwen', n_threads=2); print(t.translate('yo put a smiley up'))\""`
-      - **"Illegal instruction"** (or exit code 132): the build uses instructions
-        the Cortex-A53 doesn't have. Go to step 4.
-      - It prints `('face: happy', {...}, <seconds>)`: **it works.** Write down the
-        seconds. To make it permanent, add these two lines to
-        `board_app/python/requirements.txt`, set `LLM = "qwen"` in
-        `board_app/python/main.py`, and redeploy:
-        ```
-        --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
-        llama-cpp-python==0.3.38
-        ```
-        One unknown: whether App Lab's installer accepts the `--extra-index-url`
-        line. If the app then fails to start, remove both lines and use step 4.
+      → **see:** it downloads a `...manylinux...aarch64.whl` and installs it.
+      If it says **"Building wheel for llama-cpp-python"**, no prebuilt file matched:
+      Ctrl+C and go to A3c.
+- [ ] Load the model and time one command, **ArduinoApps:**
+      `python3 tools/deploy.py --cmd "docker exec desk-pet-main-1 /app/.cache/.venv/bin/python -c \"import sys,time; sys.path.insert(0,'/app/python'); import settings; settings.MODELS_DIR='/app/.models'; import llm; s=time.time(); t=llm.Translator('qwen', n_threads=2); print('load', round(time.time()-s,1), 's'); r=t.translate('yo put a smiley up'); print(r[0], round(r[2],2), 's')\""`
+      → **see:** `load … s`, then `face: happy <seconds>`.
+      - **Write down both times.** The laptop: load 0.6 s, about 0.2 s a command.
+        Expect the board to be several times slower.
+      - **"Illegal instruction"** (exit code 132): the prebuilt build uses instructions
+        the Cortex-A53 doesn't have. Go to A3c.
 
-## 4. Fallback: llama.cpp's own llama-server (20 min if not built in advance)
-
-The same model, prompt and grammar through llama.cpp's server program (`ServerTranslator`
-in `src/llm.py`, tested on the laptop: same answer as llama-cpp-python on 42 of 45
-test rows).
-
-- [ ] Build it for the board on the M1 laptop in an arm64 Linux container
-      (needs Docker). Notes on the choices:
-      - Use a release tag that's at least two weeks old, not the newest commit.
-      - The Debian version in the image must be the board's or older (see step 1),
-        or the program won't start (glibc too new).
-      - `GGML_NATIVE=OFF` with `armv8-a` keeps it to instructions the Cortex-A53 has.
-      - Static linking puts everything in one file.
+**A3c. Only if A3b failed: the llama-server fallback.**
+- [ ] It needs a build for the board, made on the Mac in an arm64 Linux container (needs
+      Docker). Choices that matter:
+      - a release tag at least two weeks old
+      - a Debian image no newer than the board's
+      - `armv8-a` so it runs on the A53
+      - static linking, so it's one file
       ```
       docker run --rm --platform linux/arm64 -v "$PWD":/out debian:bookworm bash -c "
         apt-get update && apt-get install -y build-essential cmake git &&
@@ -90,125 +125,158 @@ test rows).
         cmake --build /b --target llama-server -j &&
         cp /b/bin/llama-server /out/"
       ```
-- [ ] `adb push llama-server /home/arduino/ArduinoApps/desk-pet/.bin/` and
-      `python3 tools/deploy.py --cmd "chmod +x ~/ArduinoApps/desk-pet/.bin/llama-server"`
-- [ ] Check it runs inside the container:
-      `python3 tools/deploy.py --cmd "docker exec desk-pet-main-1 /app/.bin/llama-server --version"`
-      - "not found" or "GLIBC_2.xx not found": the build image's Debian is newer than
-        the board's. Rebuild with an older image.
-      - "Illegal instruction": check the `armv8-a` flags.
-- [ ] Set `LLM = "qwen"` and `USE_SERVER = True` in `board_app/python/main.py`, then
-      redeploy. Its log should show "Model ready".
+- [ ] `adb push llama-server /home/arduino/ArduinoApps/desk-pet/.bin/`, then **ArduinoApps:**
+      `python3 tools/deploy.py --cmd "chmod +x ~/ArduinoApps/desk-pet/.bin/llama-server; docker exec desk-pet-main-1 /app/.bin/llama-server --version"`
+      → **see:** a version line. "GLIBC_2.xx not found" = the image is too new; "Illegal
+      instruction" = check the armv8-a flags.
+- [ ] If it's too late tonight to build it, note it: the pet still runs with `LLM = None`.
 
-## 5. Speed and memory at 1, 2 and 4 threads (15 min)
+## A4. The command test set on the board vs the laptop (20 min)
 
-`board_app/python/bench.py` runs the 30-row main test set once per thread count,
-each in its own process. Laptop numbers are not board numbers: these are the
-real ones.
+`board_app/python/bench.py` runs the 30-row main test set (v2) with Qwen alone, once per
+thread count, each in its own process. It saves every answer on the board. The pet keeps
+running with `LLM = None`, so the benchmark has the CPU to itself.
 
-- [ ] llama-cpp-python (if step 3 worked):
-      `python3 tools/deploy.py --cmd "docker exec desk-pet-main-1 /app/.cache/.venv/bin/python /app/python/bench.py"`
-- [ ] or llama-server (step 4): add `--server`. Then peak memory covers only the
-      Python side, so also watch the server's memory with:
-      `python3 tools/deploy.py --cmd "top -b -n 1 | head -15"`
-- [ ] Repeat with `--quant Q4_0` (copy that model file too, as in step 2). Q4_0 is
-      often faster on ARM.
-- [ ] While it runs, check `top` for CPU use: MT2's first version used 389% of the 4 cores.
-- [ ] Record for each run: load time, first call, average and slowest response,
-      right answers (should match the laptop's 14/30 for Qwen), peak memory, and `free -m`.
-- [ ] Pick the thread count and file format (`THREADS` in `main.py`, `QUANT` in
-      `src/settings.py`). Rule of thumb: the fewest threads whose average is
-      acceptable for a live demo, leaving cores for MQTT and the matrix.
+- [ ] **ArduinoApps** (add `--server` if you used A3c):
+      `python3 tools/deploy.py --cmd "docker exec desk-pet-main-1 /app/.cache/.venv/bin/python /app/python/bench.py --threads 1 2 4"`
+      → **see:** one line per thread count, with load time, first call, average and
+      slowest time, `right` (of 30), peak memory, and where the answers were saved.
+- [ ] In a second terminal while it runs, **ArduinoApps:**
+      `python3 tools/deploy.py --cmd "top -b -n 1 | head -12; free -m"` → write down CPU %
+      (MT2's first version used 389%) and free memory.
+- [ ] Copy the 2-thread answers to the laptop and compare, **project:**
+      ```
+      adb pull /home/arduino/ArduinoApps/desk-pet/bench_answers_2t.csv /tmp/
+      python tests/compare_board.py /tmp/bench_answers_2t.csv
+      ```
+      → **see:** "Same answer on N of 30 rows", the board's and the laptop's right
+      answers (laptop: **14 of 30**), and every row that differs. A few close calls may
+      differ: ARM arithmetic isn't bit-for-bit the laptop's.
+- [ ] Optional: `--quant Q4_0` (push that model file too). It's often faster on ARM.
+- [ ] Pick `THREADS` (in `main.py`): the fewest threads with an acceptable time,
+      leaving cores for MQTT and the matrix. This is **run 6** (the board run): put the
+      numbers in the lab log.
 
-## 6. Calibrate the motion sensor (10 min, after the model works)
+**A4b. Turn the model on in the pet:**
+- [ ] If A3b worked, add these two lines to `board_app/python/requirements.txt`. (Unknown:
+      whether App Lab accepts the first line. If the app then fails to start, remove both
+      and use A3c.)
+      ```
+      --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
+      llama-cpp-python==0.3.38
+      ```
+- [ ] Set `LLM = "qwen"` (plus `USE_SERVER = True` after A3c) and `THREADS` in
+      `board_app/python/main.py`, then **project:** `python board_app/deploy_pet.py`
+      → **see:** in the log, `Model ready: loaded in … s, warm-up … s`.
+- [ ] **project:** `python tests/send_command.py "creep backward 5 inches"` (a message the
+      keyword rules don't know, so the model runs) → **see:** the **thinking** face on the
+      matrix while the model works, and in the app log the model's answer, confidence and seconds.
+- [ ] The professor's script, **project:** "do a backflip" → refused (without the model),
+      "drive forward" → `I don't have wheels attached` tonight (the rules understood it).
 
-(Do this before the wheels: the turns and the drive-straight controller need the
-gyro's axis and sign right.)
+## A5. Only if the MPU-6050 is wired: shake, dizzy, yaw (20 min). Otherwise: tomorrow
 
-- [ ] Still on the desk: `python tests/send_command.py --status` a few times and
-      write down `shake_mg` (MT2's still box read up to 25 mg).
-- [ ] Gentle taps, then real shaking: write down the `shake_mg` ranges and whether
-      `dizzy` turns on. Set `SHAKE_MG` in `src/settings.py` between "tapped" and
-      "shaken" (the HW6-based guess is 300 mg).
-- [ ] Tilt the pet forward, then to one side, and send `report_imu` each time. Check
-      that pitch and roll change on the right axis and with the right sign. If not,
-      swap or negate them in `Orientation._gravity_angles` (`src/imu.py`): the
-      sensor may be mounted differently from the HW6 wearable.
-- [ ] Leave it still for a minute, then `report_imu` again: how far did "turned"
-      (yaw) drift? Then `reset your direction` → 0°.
-- [ ] **Try both ways of reading the sensor** (`IMU_READ_MODE` in `src/settings.py`,
-      redeploy after each change):
-      - `"step"` (the default): readings are fetched inside `step()`, on the main
-        loop, the way HW6 used the Bridge. Expect: during a model call nothing
-        is fetched, then the backlog (up to 20 s in the sketch's buffer) is
-        processed at once, so dizziness can turn on a moment late.
-      - `"thread"`: a background thread fetches them 10 times a second, even during
-        a model call. Watch the app log (`arduino-app-cli app logs ...`) for Bridge
-        errors or "IMU read failed", and check the face still updates.
-      - Keep `"thread"` only if it runs cleanly for a few minutes with shaking and
-        model calls; otherwise stay with `"step"`.
+**Tonight (2026-12-03) the sensor is loose on the table** (VCC → 3.3 V, GND, SDA, SCL), not
+on the robot. So:
+- **skip the `IMU_AXES` steps** (flat / tail / side): there's no robot to define forward
+  yet. Keep the default `("x", "y", "z")`, and redo them tomorrow once it's taped on the deck.
+- **Lay the sensor board flat, chip side up.** Then the sensor's z points up, and turning
+  the board left (counter-clockwise, seen from above) should make `turned` go **positive**.
+- **Do the shake / dizzy and yaw-by-hand steps** by moving the sensor board itself.
 
-## 7. The wheels (45 min)
+The sensor will be taped to the deck, so (tomorrow) first work out how it's turned
+(`IMU_AXES` in `src/settings.py`; robot axes: **x forward, y left, z up**).
 
-Wiring (power OFF while wiring):
-- Maker Drive M1A → D9, M1B → D10 (left wheel, MT2's pins); M2A → D5, M2B → D6 (right
-  wheel, the pins Luca's HW4 car used); Maker Drive GND → UNO Q GND.
-- Motor power: start like MT2 (the Maker Drive's power from the board's 5 V). **If the
-  board resets when both wheels start, power the Maker Drive's VB+/VB- straight from the
-  power bank or hub instead, and keep the GND shared.**
-- Photoresistor: 5 V (or 3.3 V) → photoresistor → A0 → resistor → GND (a voltage divider).
+- [ ] Open Python inside the running app, **ArduinoApps:** `python3 tools/deploy.py --python`, then:
+      ```
+      from arduino.app_utils import Bridge
+      def raw():
+          b = []
+          while not b:                       # the pet empties the buffer 10x a second
+              b = list(Bridge.call("get_batch"))
+          return [round(v, 2) for v in b[1:4]]   # ax, ay, az of the newest batch (in g)
+      raw()
+      ```
+- [ ] Robot **flat** on the table: `raw()` → the axis near **+1** points up (robot z);
+      near **-1** means that axis points down (write it as "-").
+- [ ] Robot **on its tail, nose straight up**: the axis near +1 is robot **x** (forward).
+- [ ] Robot **on its right side** (right side down): the axis near +1 is robot **y** (left).
+- [ ] Write them in order (forward, left, up), e.g. `IMU_AXES = ("-y", "x", "z")`, and redeploy.
+      If the pet won't start because the setting "is a mirror image", one reading was
+      misread: check again.
+- [ ] Leave it **still for 3 s** (the gyro calibrates at startup), then **project:**
+      `python tests/send_command.py "report_imu"` → **see:** pitch and roll near 0 when flat.
+- [ ] `python tests/send_command.py "reset your direction"`, turn the robot **90° left by
+      hand** on the table, `report_imu` → **see:** `turned` about **+90°**. Turning right
+      should give about −90°. If the sign is wrong, the `IMU_AXES` up-axis sign is wrong.
+- [ ] Still: `--status` a few times → **see:** `shake_mg` low (MT2's still box read ≤ 25 mg).
+- [ ] Tap the desk, then **shake it hard for 2 s** → **see:** `shake_mg` jumps, and after
+      about 1 s of shaking the face turns **dizzy** by itself (`"dizzy": true`), then calms
+      down 20-30 s later. Set `SHAKE_MG` between "tap" and "shake" if needed (guess: 300 mg).
+- [ ] Optional: `IMU_READ_MODE = "thread"` instead of `"step"`, redeploy, and watch the log
+      for Bridge errors or "IMU read failed". Keep `"thread"` only if it runs cleanly.
 
-Steps:
-- [ ] **Check the pins are PWM**, as MT2 did for D9/D10: read the board's pin table
-      (Zephyr core variant file), or watch whether a wheel's speed changes between power
-      100 and 200. Expect D5 and D6 to be PWM like D9/D10.
-- [ ] Deploy (`python3 tools/deploy.py desk-pet`): the sketch now has `motors()`, the
-      watchdog and `light()`. It's never been compiled (no compiler on the laptop), so
-      **read the compile output** first.
-- [ ] **Wheels up** (pet on a box, wheels in the air). One wheel at a time, from
-      "Python in UNO Q container" (`python3 tools/deploy.py --python`):
+---
+
+# B. Tomorrow: the chassis and the wheels
+
+## B6. Wiring (power OFF while wiring)
+
+- Maker Drive **M1A ← D10** (PWM), **M1B ← D12** (direction): left wheel.
+- Maker Drive **M2A ← D11** (PWM), **M2B ← D13** (direction): right wheel.
+- Maker Drive power from the **UNO Q 5 V and GND** pins.
+- Photoresistor: 3.3 V → photoresistor → A0 → resistor → GND (a voltage divider).
+- The board on its tape pads with the 6.5 mm gap; the MPU-6050 taped on the deck.
+- Set `WHEELS = True` (and `LIGHT_SENSOR = True` once the photoresistor is in) in
+  `board_app/python/main.py`, then redeploy.
+
+## B7. The wheels (45 min)
+
+The sketch drives each wheel "sign-magnitude": the direction pin LOW for forward (duty =
+speed); HIGH for backward, with the duty inverted (255 − speed), because with the
+direction pin HIGH the Maker Drive brakes during the "on" part of each pulse. Every stop
+sets direction LOW and duty 0.
+
+- [ ] **Wheels up** (robot on a box). One wheel at a time, from **ArduinoApps:**
+      `python3 tools/deploy.py --python`:
       ```
       from arduino.app_utils import Bridge
       import time
-      Bridge.call("motors", 150, 0); time.sleep(0.2); Bridge.call("motors", 150, 0); time.sleep(0.2)
+      for i in range(5): Bridge.call("motors", 150, 0); time.sleep(0.2)
       ```
-      Each call must come within 300 ms or the watchdog stops it: that's the point.
-      Check the left wheel turns **forwards**. Then `(0, 150)` for the right wheel.
-      If a wheel turns backwards, flip `LEFT_MOTOR_SIGN` / `RIGHT_MOTOR_SIGN` in
-      `src/settings.py` (or swap its two wires at the Maker Drive).
-- [ ] **Both wheels** at `(150, 150)`, then `(255, 255)`: **watch the matrix and the
-      app log for a board reset** (the face disappears or the sketch restarts). If it
-      resets, change the motor power (see Wiring).
-- [ ] **Watchdog test:** `Bridge.call("motors", 150, 150)` once and nothing else: the
-      wheels must stop by themselves within about 0.3 s. Then, during a real drive,
-      stop the app (`arduino-app-cli app stop ...`): the wheels must stop.
-- [ ] **Light sensor:** `Bridge.call("light")` in room light, then with a hand over it.
-      Set `DARK_LEVEL` between the two readings.
-- [ ] On the floor, from the laptop: `python tests/send_command.py "turn left"`. If the
-      pet turns right, or keeps turning until the 6 s timeout, flip `YAW_SIGN`.
-- [ ] **cm per second:** `drive: forward 2 s`, measure how far it went (cm), divide by
-      2, and set `CM_PER_S`. Repeat once. Floor and desk may differ: use the demo's surface.
-- [ ] **Caps:** set `MAX_DRIVE_CM` (likely ~100 on the floor, less on a desk) and make
-      sure `MAX_DRIVE_S` (3 s) isn't stopping it sooner: raise it to about
-      MAX_DRIVE_CM / CM_PER_S + 0.5.
-- [ ] **Turn accuracy:** `turn: left 90` three times; if it overshoots, raise
-      `TURN_COAST_DEG`; if it stops short, lower it. Check `turn: right 45` and `spin`.
-- [ ] **Drive straight (KP):** `drive: forward 2 s` and watch the reply/log ("off
-      course"). Start at KP = 3:
-      - still curves → raise KP (5, 8);
-      - wiggles left-right → lower KP;
-      - straight but always a few degrees off → that's normal for a P controller (a
-        constant pull leaves a small steady error); fine for a demo.
-- [ ] **Stop:** start `drive: forward 3 s` and send `stop` after 1 s: it must stop at
-      once. Also try "please stop" (a stop word anywhere stops it).
+      → **see:** the left wheel turns **forwards** for 1 s, then stops by itself (the
+      watchdog). Then `(-150, 0)`: backwards at the **same** speed (if backwards is
+      much faster or slower, the duty inversion is wrong: check D12). Then `(0, 150)` and
+      `(0, -150)` for the right wheel. If a wheel turns the wrong way, flip
+      `LEFT_MOTOR_SIGN` / `RIGHT_MOTOR_SIGN` in `src/settings.py` (or swap its motor wires).
+      If D13 drives an onboard LED, it lights when the right wheel goes backwards: harmless.
+- [ ] **Both wheels:** `(150, 150)`, then `(255, 255)` → **watch the matrix and the log for
+      a board reset** (the face vanishes or the sketch restarts). Both motors run from the
+      board's 5 V now. If it resets, give the Maker Drive its own power (keep GND shared).
+- [ ] **Watchdog:** `Bridge.call("motors", 150, 150)` once, nothing else → **see:** both
+      wheels stop by themselves within about 0.3 s. Then during a real drive, stop the app
+      (`arduino-app-cli app stop …`) → the wheels must stop.
+- [ ] **Light sensor:** `Bridge.call("light")` in room light, then covered by a hand. Set
+      `DARK_LEVEL` between the two.
+- [ ] On the floor, **project:** `python tests/send_command.py "turn left"` → it must turn
+      **left** and stop near 90°. If it turns right or spins until the 6 s timeout, check
+      `IMU_AXES` (A5).
+- [ ] **cm per second:** `drive: forward 2 s`, measure the distance, divide by 2 → `CM_PER_S`.
+      Use the demo's surface. Then set `MAX_DRIVE_CM` (~100 on the floor, less on a desk)
+      and raise `MAX_DRIVE_S` to about MAX_DRIVE_CM / CM_PER_S + 0.5.
+- [ ] **Turns:** `turn: left 90` three times. Overshoots → raise `TURN_COAST_DEG`; stops
+      short → lower it. Then `turn: right 45` and `spin`.
+- [ ] **Drive straight (KP):** `drive: forward 2 s`, watch "off course" in the log. It still
+      curves → raise KP (5, 8); it wiggles → lower KP; a few degrees of steady offset is
+      normal for a P controller.
+- [ ] **Stop:** `drive: forward 3 s`, then `stop` after 1 s → it stops at once. Also try
+      "please stop".
 
-## 8. Demo check
+## B8. Demo check
 
-- [ ] `python src/pet.py`-style test from the laptop over MQTT: `text: Hi`, "yo put a
-      smiley up", "how are you", a shake, `face: sad` while dizzy, then the professor's
-      script: "do a backflip" (must refuse), "drive forward" (must drive 20 cm),
-      "turn left", "spin around", "stop".
-- [ ] Set it as the power-up app (as MT2 did):
+- [ ] Over MQTT: `text: Hi`, "yo put a smiley up", "how are you", a shake, `face: sad`
+      while dizzy, then the professor's script: "do a backflip" (refused), "drive forward"
+      (drives 20 cm), "turn left", "spin around", "stop".
+- [ ] Make it the power-up app (as MT2 did), **ArduinoApps:**
       `python3 tools/deploy.py --cmd "arduino-app-cli properties set default /home/arduino/ArduinoApps/desk-pet"`
-- [ ] Backup plan: if the model is too slow or broken, set `LLM = None`.
-      Keyword rules + typed commands need no llama.cpp at all.
+- [ ] Backup: if the model is too slow or broken, set `LLM = None` (keyword rules only).
