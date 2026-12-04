@@ -21,14 +21,24 @@ from tests/commands.csv):
   - each skill's own words: "text"/"word" (the text skill shows words), the
     five face names, "clear", and "off" (clear "turns the face off")
   - plus at most 3 everyday dictionary synonyms for each
-  - whole words only: no typo matching, no slang, no filler-word lists
+  - whole words only: no slang, no filler-word lists, and no typo matching
+    except for the moving words (below)
 An earlier version had rules copied from test rows ("yo", "plz", "on the led
 matrix", typo matching for "sadd"); see docs/lab_log.md (2026-11-25).
+
+Added 2026-12-03 (Mohammed's request after the demo rehearsal, judged on the dev
+sets only):
+  - moving words with one typo still count ("forwrd", "backwrds", "inchs"):
+    only words of 5+ letters, one letter wrong, missing, extra or swapped
+  - forward/backward + a distance with a unit is a drive, whatever the verb
+    ("creep backward 5 inches", "scoot forward 2 feet")
+  - "turn around" -> turn 180 (left unless "right" is said)
+  - never clear right after a face (skills.NEVER_AFTER): it would wipe the face
 """
 
 import re
 
-from skills import MAX_STEPS, MAX_TEXT_CHARS, UNKNOWN
+from skills import MAX_STEPS, MAX_TEXT_CHARS, NEVER_AFTER, UNKNOWN
 
 # Text skill: its own words ("text", "word") + 3 synonyms for "show words"
 TEXT_KEYWORDS = ["text", "word", "words", "say", "write", "display"]
@@ -88,6 +98,35 @@ CANT_DO_PHRASES = ["pick up", "pick it up"]                                     
 CANT_DO_REPLY = "I can't do that: I'm a little pet on two wheels, with no arms, legs or wings."
 
 
+# A typo is only forgiven in these words (all 5+ letters), so short words like
+# "go" or "in" never match by accident. The moving words matter most: a typo
+# there used to fall through to the slower model.
+TYPO_WORDS = [w for w in FORWARD_WORDS + BACKWARD_WORDS + DRIVE_WORDS + TURN_WORDS + list(UNIT_WORDS)
+              if len(w) >= 5]
+
+
+def _one_typo_apart(a, b):
+    """True if a and b differ by one letter wrong, missing, extra, or two swapped."""
+    if a == b or abs(len(a) - len(b)) > 1:
+        return False
+    if len(a) == len(b):
+        diff = [i for i in range(len(a)) if a[i] != b[i]]
+        return len(diff) == 1 or (len(diff) == 2 and diff[1] == diff[0] + 1
+                                  and a[diff[0]] == b[diff[1]] and a[diff[1]] == b[diff[0]])
+    short, long_ = sorted((a, b), key=len)
+    return any(long_[:i] + long_[i + 1:] == short for i in range(len(long_)))
+
+
+def _fix_typo(word):
+    """The moving word `word` was meant to be ("forwrd" -> "forward"), or word unchanged."""
+    if len(word) < 5:
+        return word
+    for known in TYPO_WORDS:
+        if _one_typo_apart(word, known):
+            return known
+    return word
+
+
 def is_cant_do(message):
     """True if the message asks for something a two-wheeled pet physically can't do."""
     text = message.lower()
@@ -101,7 +140,7 @@ def is_stop(message):
 
 def _amount(part):
     """(number, unit) from words like "6 inches", "two feet", "45 degrees"; else (None, None)."""
-    tokens = re.findall(r"\d+(?:\.\d+)?|[a-z]+", part.lower())
+    tokens = [_fix_typo(t) for t in re.findall(r"\d+(?:\.\d+)?|[a-z]+", part.lower())]
     for i, tok in enumerate(tokens):
         number = float(tok) if tok[0].isdigit() else NUMBER_WORDS.get(tok)
         if number is None or tok == "a" and i + 1 < len(tokens) and tokens[i + 1] not in UNIT_WORDS:
@@ -113,24 +152,31 @@ def _amount(part):
 
 def _move_command(part):
     """spin / turn / drive if this part asks to move, else None."""
-    words = _words(part)
+    words = [_fix_typo(w) for w in _words(part)]     # "forwrd" counts as "forward"
     if any(w in SPIN_WORDS for w in words):
         return "spin"
-    if any(w in TURN_WORDS for w in words) and ("left" in words or "right" in words):
-        side = "left" if "left" in words else "right"
+    turning = any(w in TURN_WORDS for w in words)
+    if turning and ("left" in words or "right" in words or "around" in words):
+        side = "right" if "right" in words else "left"     # "turn around": left by default
         number, unit = _amount(part)
-        return f"turn: {side} {number}" if number and unit in (None, "deg") else f"turn: {side}"
+        if number and unit in (None, "deg"):
+            return f"turn: {side} {number}"
+        return f"turn: {side} 180" if "around" in words else f"turn: {side}"
+    if any(w in FORWARD_WORDS for w in words):
+        direction = "forward"
+    elif any(w in BACKWARD_WORDS for w in words):
+        direction = "backward"
+    else:
+        return None                                    # "go to sleep" is not a drive
+    number, unit = _amount(part)
+    has_distance = number and unit in ("cm", "ft", "in", "s")
     if any(w in DRIVE_WORDS for w in words):
-        if any(w in FORWARD_WORDS for w in words):
-            direction = "forward"
-        elif any(w in BACKWARD_WORDS for w in words):
-            direction = "backward"
-        else:
-            return None                                # "go to sleep" is not a drive
-        number, unit = _amount(part)
-        if number and unit in ("cm", "ft", "in", "s"):
-            return f"drive: {direction} {number} {unit}"
-        return f"drive: {direction}"
+        return f"drive: {direction} {number} {unit}" if has_distance else f"drive: {direction}"
+    # No drive verb, but a direction and a distance can only mean driving
+    # ("creep backward 5 inches"), unless the part asks to show words
+    # ("write forward 5 cm" is text, handled later).
+    if has_distance and not any(w in TEXT_KEYWORDS for w in words):
+        return f"drive: {direction} {number} {unit}"
     return None
 
 
@@ -214,7 +260,10 @@ def translate(message):
                    or _keyword_command(original))
         # Skip a step that repeats the one before it ("pitch and roll" is one report)
         if command and (not commands or commands[-1] != command):
-            commands.append(command)
+            # ...and a step that would undo the one before it (clear after a face)
+            before = commands[-1].split(":")[0] if commands else None
+            if command.split(":")[0] not in NEVER_AFTER.get(before, ()):
+                commands.append(command)
     if not commands:
         return UNKNOWN
     return " ; ".join(commands[:MAX_STEPS])

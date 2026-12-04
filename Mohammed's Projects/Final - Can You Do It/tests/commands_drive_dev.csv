@@ -7,3 +7,5 @@ do a full circle,spin,spin
 "that's enough, stop moving",stop,stop
 teleport to Paris,unknown,ood
 make a left and say HI,turn: left ; text: HI,multi
+turn around,turn: left 180,turn
+drive forwrd 2 feet,drive: forward 2 ft,drive

@@ -263,6 +263,13 @@ assert set(DESCRIPTIONS) == set(SKILLS), "every skill needs a description"
 HIDDEN_FROM_MODEL = {"reset_yaw"}
 MODEL_ARGUMENTS = {k: v for k, v in ARGUMENTS.items() if k not in HIDDEN_FROM_MODEL}
 
+# Steps that must never come right after another step in one command, because
+# they would undo it: "face: sad ; clear" shows the face and wipes it at once.
+# The model's grammar (llm.build_grammar) and the keyword rules
+# (baseline.translate) both follow this. A command typed exactly is still run
+# as typed: that's the user's own choice.
+NEVER_AFTER = {"face": {"clear"}}
+
 # What the pet says it can do, used in refusals
 CAN_DO = (f"I can show text, make a face ({', '.join(FACES)}), clear my face, "
           "tell you my tilt or my mood, drive, turn, spin or stop.")

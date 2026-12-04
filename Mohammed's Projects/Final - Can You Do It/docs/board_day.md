@@ -169,7 +169,8 @@ running with `LLM = None`, so the benchmark has the CPU to itself.
       `board_app/python/main.py`, then **project:** `python board_app/deploy_pet.py`
       → **see:** in the log, `Model ready: loaded in … s, warm-up … s`.
 - [ ] **project:** `python tests/send_command.py "creep backward 5 inches"` (a message the
-      keyword rules don't know, so the model runs) → **see:** the **thinking** face on the
+      keyword rules didn't know on 2026-12-03, so the model ran; since then the rules know
+      it: use "do a little dance" to see the model run) → **see:** the **thinking** face on the
       matrix while the model works, and in the app log the model's answer, confidence and seconds.
 - [ ] The professor's script, **project:** "do a backflip" → refused (without the model),
       "drive forward" → `I don't have wheels attached` tonight (the rules understood it).

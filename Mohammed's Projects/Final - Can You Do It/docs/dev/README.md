@@ -42,3 +42,30 @@ with `report_mood`.
 `cant_do_check/` (after run 5): the "can't do" list + the new "ask" wording, on the
 drive and dev sets (rules, qwen, rules+qwen). No dev row contains a "can't do" word;
 the only answer that changed is "do a backflip" in rules+qwen: `spin` -> `unknown`.
+
+## Demo rehearsal fixes (2026-12-03), judged on dev + imu_dev + drive_dev
+
+New dev rows first (never the test sets): drive_dev "turn around" → `turn: left 180`,
+"drive forwrd 2 feet" → `drive: forward 2 ft` ("creep backward 5 inches" was already
+there); dev "look surprised" → `face: confused` (the closest face). Keep rule, decided
+before running: the new rows go right, no row goes from right to wrong, and no total drops.
+Laptop run, rules / qwen / rules+qwen, `rehearsal_fixes/before` and `after`.
+
+Changes: keyword rules forgive one typo in moving words (5+ letters), treat a direction plus
+a distance as a drive, and read "turn around" as 180; nothing may clear right after a face
+(`skills.NEVER_AFTER`), in the rules and in the generated grammar; the few-shot example
+"look confused, then clear your face" → `face: confused ; clear` became "look confused, then
+tell me your mood" → `face: confused ; report_mood` (no test or dev row uses that pair).
+
+| | dev | imu_dev | drive_dev |
+|---|---|---|---|
+| rules | 13 → 13 / 18 | 5 → 5 / 6 | 4 → **8** / 10 |
+| qwen | 11 → 11 / 18 | 1 → 1 / 6 | 4 → 4 / 10 |
+| rules+qwen (demo) | 16 → 16 / 18 | 5 → 5 / 6 | 6 → **9** / 10 |
+
+Kept. No row went from right to wrong. Two side effects to know: Qwen's wrong answers
+now often copy the new example (`face: confused ; report_mood`, `face: happy ; report_imu`)
+where they used to copy the old one (`face: confused ; clear`): the same habit, still wrong
+either way. And "look surprised" (`face: confused`, right both times) dropped from 0.585 to
+0.285 confidence on the laptop, so there it would ask "Want me to?" instead of acting (on
+the board it acted).

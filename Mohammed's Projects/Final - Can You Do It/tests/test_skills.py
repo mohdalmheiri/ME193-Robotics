@@ -16,7 +16,7 @@ import llm                                               # noqa: E402
 import pet                                               # noqa: E402
 from faces import FACES, face_frame                      # noqa: E402
 from font import MATRIX_COLS, MATRIX_ROWS                # noqa: E402
-from skills import (ARGUMENTS, DONE_REPLY, HIDDEN_FROM_MODEL, MODEL_ARGUMENTS,   # noqa: E402
+from skills import (ARGUMENTS, DONE_REPLY, HIDDEN_FROM_MODEL, MODEL_ARGUMENTS, NEVER_AFTER,   # noqa: E402
                     SKILLS, UNKNOWN, is_command, parse_command, run_command)
 
 CONFUSED = face_frame("confused")
@@ -552,6 +552,25 @@ class TestDriveRules(unittest.TestCase):
         self.assertEqual(baseline.translate("go to sleep"), "face: sleepy")        # "go" without a direction
         self.assertEqual(baseline.translate("turn off your face"), "clear")       # "turn" without left/right
 
+    def test_typos_in_moving_words(self):
+        self.assertEqual(baseline.translate("drive forwrd 2 feet"), "drive: forward 2 ft")
+        self.assertEqual(baseline.translate("go backwrds 3 inchs"), "drive: backward 3 in")
+        self.assertEqual(baseline.translate("rotaet left"), "turn: left")           # two letters swapped
+        # short words are never "fixed": "fo" is not "go", "on" is not "in"
+        self.assertEqual(baseline._fix_typo("fo"), "fo")
+        self.assertEqual(baseline._fix_typo("hello"), "hello")
+
+    def test_direction_and_distance_is_a_drive(self):
+        self.assertEqual(baseline.translate("creep backward 5 inches"), "drive: backward 5 in")
+        self.assertEqual(baseline.translate("head backwards for 2 seconds"), "drive: backward 2 s")
+        self.assertEqual(baseline.translate("write forward 5 cm"), "text: forward 5 cm")   # words to show
+        self.assertEqual(baseline.translate("look forward"), UNKNOWN)                 # no distance, no verb
+
+    def test_turn_around(self):
+        self.assertEqual(baseline.translate("turn around"), "turn: left 180")
+        self.assertEqual(baseline.translate("turn around to the right"), "turn: right 180")
+        self.assertEqual(baseline.translate("spin around"), "spin")
+
     def test_any_stop_word_stops(self):
         for m in ["stop", "STOP!", "please halt", "freeze", "write STOP"]:
             self.assertEqual(baseline.translate(m), "stop", m)
@@ -689,6 +708,30 @@ class TestCantDo(unittest.TestCase):
         self.assertEqual(d.reply, 'I\'m not sure I can do that. The closest thing I can do is "face: happy". Want me to?')
 
 
+class TestNeverClearAfterFace(unittest.TestCase):
+    """"face: sad ; clear" would show the face and wipe it at once (skills.NEVER_AFTER)."""
+
+    def test_rules_drop_the_clear(self):
+        self.assertEqual(baseline.translate("look sad then clear the screen"), "face: sad")
+        self.assertEqual(baseline.translate("clear the screen, then show a happy face"),
+                         "clear ; face: happy")                     # the other order is fine
+
+    def test_grammar_has_no_clear_after_face(self):
+        grammar = llm.build_grammar()
+        self.assertIn('cmd-face " ; " command-no-clear', grammar)
+        no_clear = next(line for line in grammar.splitlines() if line.startswith("command-no-clear ::="))
+        self.assertNotIn("cmd-clear", no_clear)
+        self.assertIn("cmd-face", no_clear)
+        root = grammar.splitlines()[0]
+        self.assertIn('cmd-clear', root)                            # clear may still come first
+
+    def test_examples_follow_the_rule(self):
+        for _, answer in llm.EXAMPLES:
+            steps = [s.split(":")[0].strip() for s in answer.split(";")]
+            for before, after in zip(steps, steps[1:]):
+                self.assertNotIn(after, NEVER_AFTER.get(before, ()), answer)
+
+
 class TestImuAxes(unittest.TestCase):
     """The IMU_AXES setting for the sensor taped to the deck."""
 
@@ -783,7 +826,7 @@ class TestWakingUp(unittest.TestCase):
         self.assertEqual(pet.understand("clear", None, None, Args, FakeClient(), now=0.0, waking=True).command, "clear")
 
     def test_model_messages_get_waking_reply(self):
-        d = pet.understand("creep backward 5 inches", None, None, RulesFirstArgs, FakeClient(), now=0.0, waking=True)
+        d = pet.understand("do a little dance", None, None, RulesFirstArgs, FakeClient(), now=0.0, waking=True)
         self.assertIsNone(d.command)
         self.assertIn("waking up", d.reply)
         self.assertFalse(d.confused)

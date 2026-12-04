@@ -27,8 +27,8 @@ import time
 import numpy as np
 
 import settings
-from skills import (DESCRIPTIONS, MAX_STEPS, MAX_TEXT_CHARS, MODEL_ARGUMENTS, STEP_SEPARATOR,
-                    TEXT_CHARS, UNKNOWN, Pattern)
+from skills import (DESCRIPTIONS, MAX_STEPS, MAX_TEXT_CHARS, MODEL_ARGUMENTS, NEVER_AFTER,
+                    STEP_SEPARATOR, TEXT_CHARS, UNKNOWN, Pattern)
 
 
 # ---------------------------------------------------------------------------
@@ -62,6 +62,11 @@ def build_grammar():
 
     GBNF basics: `a ::= b` defines rule a; "..." is exact text; | means "or";
     [...] is any one character from the set; {0,39} means 0 to 39 repeats.
+
+    Since 2026-12-03 a step in skills.NEVER_AFTER limits what may follow it, so
+    the two-step part of root is split (face can't be followed by clear):
+        ... | (cmd-text | cmd-clear | ...) " ; " command | cmd-face " ; " command-no-clear
+        command-no-clear ::= cmd-text | cmd-face | ...   (every command except clear)
     """
     rules = []
     names = []
@@ -79,14 +84,44 @@ def build_grammar():
             rules.append(f"{rule} ::= {_gbnf_literal(skill + ': ')} ({choices})")
 
     sep = _gbnf_literal(f" {STEP_SEPARATOR} ")
+    skills = list(MODEL_ARGUMENTS)
+    cmd = {skill: "cmd-" + skill.replace("_", "-") for skill in skills}
+    after_rules = {}          # e.g. "command-no-clear ::= cmd-text | cmd-face | ..."
+
+    def one_of(allowed):
+        """A rule name for "any one command from `allowed`"."""
+        if allowed == skills:
+            return "command"
+        name = "command-no-" + "-".join(cmd[s][4:] for s in skills if s not in allowed)
+        after_rules[name] = f"{name} ::= " + " | ".join(cmd[s] for s in allowed)
+        return name
+
+    def bracket(expr):
+        return f"({expr})" if "|" in expr else expr      # only needed when MAX_STEPS > 2
+
+    def steps(n, allowed):
+        """GBNF for exactly n commands joined by " ; ", the first one from `allowed`.
+        A step in NEVER_AFTER (face) is followed only by steps it allows (not clear)."""
+        if n == 1:
+            return one_of(allowed)
+        choices = []
+        free = [s for s in allowed if s not in NEVER_AFTER]       # may be followed by anything
+        if free:
+            group = "command" if free == skills else "(" + " | ".join(cmd[s] for s in free) + ")"
+            choices.append(f"{group} {sep} {bracket(steps(n - 1, skills))}")
+        for s in allowed:
+            if s in NEVER_AFTER:                                   # e.g. face: then not clear
+                rest = [t for t in skills if t not in NEVER_AFTER[s]]
+                choices.append(f"{cmd[s]} {sep} {bracket(steps(n - 1, rest))}")
+        return " | ".join(choices)
+
     # root: "unknown", or 1 to MAX_STEPS commands joined by " ; "
-    options = [_gbnf_literal(UNKNOWN)] + [
-        " ".join(["command"] + [sep + " command"] * (n - 1)) for n in range(1, MAX_STEPS + 1)
-    ]
+    options = [_gbnf_literal(UNKNOWN)] + [steps(n, skills) for n in range(1, MAX_STEPS + 1)]
     first_chars = [c for c in TEXT_CHARS if c != " "]     # text can't start with a space
     lines = [
         "root ::= " + " | ".join(options),
         "command ::= " + " | ".join(names),
+        *after_rules.values(),
         *rules,
         f"words ::= {_gbnf_char_class(first_chars)} {_gbnf_char_class(TEXT_CHARS)}{{0,{MAX_TEXT_CHARS - 1}}}",
         # a number for the moving skills: up to 3 digits, optional decimals (2, 45, 2.5)
@@ -134,7 +169,10 @@ EXAMPLES = [
     ("i feel down, cry with me", "face: sad"),
     ("go dark", "clear"),
     ("spin until you're woozy", "face: dizzy"),
-    ("look confused, then clear your face", "face: confused ; clear"),
+    # Was "look confused, then clear your face" -> "face: confused ; clear", which
+    # taught the model to wipe a face right after showing it (2026-12-03; the
+    # grammar now forbids clear after face: skills.NEVER_AFTER)
+    ("look confused, then tell me your mood", "face: confused ; report_mood"),
     ("water my plants", UNKNOWN),
     ("what time is it?", UNKNOWN),
     # The IMU skills (added 2026-11-26, kept after the dev-set check)

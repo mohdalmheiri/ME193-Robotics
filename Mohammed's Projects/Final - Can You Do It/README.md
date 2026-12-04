@@ -128,7 +128,7 @@ Final - Can You Do It/
 │   ├── commands_v2.csv, commands_hard_v2.csv    run 5+: one row changed for driving
 │   ├── commands_imu.csv, commands_drive.csv     the motion skills (10 and 12 rows)
 │   ├── commands_dev.csv, commands_imu_dev.csv, commands_drive_dev.csv   for prompt changes only
-│   ├── evaluate.py, test_skills.py (95 unit tests), token_example.py, send_command.py,
+│   ├── evaluate.py, test_skills.py (101 unit tests), token_example.py, send_command.py,
 │   │   demo_rehearsal.py (the demo's commands, timed), compare_board.py (board vs laptop answers)
 └── docs/
     ├── board_day.md            the first hours with the hardware, step by step
@@ -195,9 +195,10 @@ Driving is a **spec change** (your professor asked for it), so run 5 uses **v2**
 ### Known limitations
 
 - **The "can't do" list refuses any message with one of its words,** even "flip your face to happy" or "show the word FLY". That's on the refusing side, like the stop words on the stopping side. Before the list, "do a backflip" reached Qwen in the demo mode and came back as "Did you mean spin?" (run 5).
-- **Qwen's suggestions can be silly:** for "creep backward 5 inches" it offers `text: BRB` (copying a prompt example). The pet asks instead of acting, but it looks odd in a demo.
+- **Qwen's suggestions can be silly:** it copies its prompt examples (for "creep backward 5 inches" it offered `text: BRB`, before the keyword rules learned that a direction plus a distance is a drive). The pet asks instead of acting, but it looks odd in a demo.
+- **Two demo-rehearsal phrasings still miss** (2026-12-03, left as they are): "which way are you facing?" is refused as unknown (no rule for `report_imu` phrased that way, and the model doesn't get it), and "put a smiley up" asks "…`face: happy`. Want me to?" instead of acting (the model's confidence is in the middle band).
 - **Any message with a stop word stops the wheels and becomes `stop`,** even "write STOP" or "don't stop" (by design, the safe side).
-- **Keyword traps fire at full confidence** ("nod off" → `clear`, "are you happy or sad right now?" → `face: happy`), and the rules miss slang and typos.
+- **Keyword traps fire at full confidence** ("nod off" → `clear`, "are you happy or sad right now?" → `face: happy`), and the rules miss slang and typos (one typo is forgiven only in the moving words, like "forwrd").
 - **The models rarely use the motion skills, and answer `unknown` much more since run 4:** that's better refusals, but some right answers are lost.
 - **Tiny models are sensitive to one sentence of prompt;** every prompt change is judged on the dev sets.
 - **On the board, a model call blocks the main loop for seconds:** the thinking face shows first, but messages wait (except the stop flag, which only matters during a move). The personality never delays a command.

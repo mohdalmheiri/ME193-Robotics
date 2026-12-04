@@ -759,3 +759,39 @@ from the laptop including the broker round trip:** 30 replies, average 3.5 s, lo
   rule for report_imu phrased like that); "put a smiley up" → asks "face: happy?" (B8's
   example); "look surprised" → asks "face: confused ; clear" (the clear would wipe the face
   right away); "creep backward 5 inches" → asks "text: BRB" (as before).
+
+**Why "stop" seemed to take 1.5 s (it didn't).** In the rehearsal, "stop" was *sent* 1.5 s
+after the drive command, and the reply "I stopped early after 1.5 s" is how long the wheels
+ran. So the stop acted as soon as it arrived. In the code, a stop word is caught in paho's
+MQTT thread the moment the message arrives (`on_message` sets `stop_requested_at`): it
+doesn't wait in the message queue, and it never goes through the model. The drive loop
+checks `should_stop()` every tick (50 ms). Measured on the board (the wheels lifted): the
+broker round trip from the laptop was 0.09–0.19 s, and with "stop" sent 0.3, 0.5, 1.0, 0.5
+and 1.0 s after "drive forward 3 feet", the pet drove 0.3, 0.5, 0.9, 0.5 and 1.0 s, the same
+as the delay to within the reply's 0.1 s rounding. So the wheels stop about 0.1–0.15 s
+after "stop" is sent (half a round trip to the broker plus at most one 50 ms tick). No code
+changed. On the floor, the robot also rolls a little after the brake.
+
+**Rehearsal fixes, judged on the dev sets** (rows and table in `docs/dev/README.md`, results
+in `docs/dev/rehearsal_fixes/`). New dev rows first: "turn around", "drive forwrd 2 feet",
+"look surprised". Changes: the keyword rules forgive one typo in the moving words (only
+words of 5+ letters), read a direction plus a distance as a drive whatever the verb ("creep
+backward 5 inches"), and read "turn around" as `turn: left 180`; nothing may clear right
+after a face (`NEVER_AFTER` in `src/skills.py`, followed by the rules and the generated
+grammar). The few-shot example "look confused, then clear your face" →
+`face: confused ; clear` taught exactly that mistake, so it became "look confused, then
+tell me your mood" → `face: confused ; report_mood` (a pair no test or dev row uses). Demo
+mode (rules+qwen) on drive_dev went from 6 to 9 of 10; dev and imu_dev unchanged; no row
+went from right to wrong. Six new unit tests (101 in all); the waking-up test now uses "do a
+little dance" as its model-only message, since the rules know "creep backward 5 inches".
+
+**Rehearsal again, on the board** (same setup: wheels lifted, sensor not on the robot; board
+times measured from the laptop): 30 replies, average 3.0 s (was 3.5), longest 6.9 s.
+- "drive forwrd 2 feet" → the rules got it, and the cap applied: `I only drive up to 50 cm
+  or 3 s at a time, so I drove forward 2.5 s (about 50 cm) instead of 2 ft` (2.9 s).
+- "creep backward 5 inches" → `Drove backward 5 in` in 1.0 s (was 6.4 s and "text: BRB?").
+- "turn around" → a turn (it gave up after 6 s on the bench, as all turns did).
+- "look surprised" → acted at once (`face: confused`, 3.0 s), no clear.
+- Still missed (not touched tonight): "which way are you facing?" → unknown; "put a smiley
+  up" → asks "face: happy?".
+- Stop during a drive: stopped after 1.4 s with "stop" sent at 1.5 s.
