@@ -128,7 +128,8 @@ Final - Can You Do It/
 │   ├── commands_v2.csv, commands_hard_v2.csv    run 5+: one row changed for driving
 │   ├── commands_imu.csv, commands_drive.csv     the motion skills (10 and 12 rows)
 │   ├── commands_dev.csv, commands_imu_dev.csv, commands_drive_dev.csv   for prompt changes only
-│   ├── evaluate.py, test_skills.py (80 unit tests), token_example.py, send_command.py
+│   ├── evaluate.py, test_skills.py (95 unit tests), token_example.py, send_command.py,
+│   │   demo_rehearsal.py (the demo's commands, timed), compare_board.py (board vs laptop answers)
 └── docs/
     ├── board_day.md            the first hours with the hardware, step by step
     ├── lab_log.md, board_notes.md, architecture.md
@@ -148,7 +149,7 @@ python src/pet.py --llm qwen --rules-first   # the demo mode (simulated wheels, 
 python src/pet.py --rules-first              # backup: keyword rules only
 python tests/evaluate.py                     # rules, qwen, gemma, rules+qwen on main_v2, hard_v2, imu, drive
 ```
-
+ Before the demo, `python tests/demo_rehearsal.py` sends the professor's likely commands and messy phrasings and prints each reply with its time.
 In a second terminal: `python tests/send_command.py "drive forward two feet"` (capped, and the reply says so), then "turn left", "spin around", "do a backflip", "how are you". To test "stop", send `"move forward for 3 seconds"` and, within a second, `"stop"`. From a web MQTT client use port **8081 with SSL** (browsers block plain `ws://`).
 
 **On the board:** follow [docs/board_day.md](docs/board_day.md): llama.cpp first, then the wheels (each alone, both, the watchdog, `CM_PER_S`, turns, `KP`). Deploy with **one command**, from the project folder: `python board_app/deploy_pet.py`. It builds `board_app_build/` (real files instead of the `src/` symlinks), removes leftover links on the board, then runs the ArduinoApps kit's own `deploy.py desk-pet`. The kit's `desk-pet` folder is a symlink to `board_app_build/`. Never deploy `board_app/` directly: over USB, the links arrive broken.

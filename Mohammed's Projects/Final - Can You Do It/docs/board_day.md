@@ -237,6 +237,14 @@ speed); HIGH for backward, with the duty inverted (255 − speed), because with 
 direction pin HIGH the Maker Drive brakes during the "on" part of each pulse. Every stop
 sets direction LOW and duty 0.
 
+**Done on 2026-12-03 night, motors loose on the table** (not mounted, so forward vs
+backward wasn't decided; lab log): each wheel turns both ways at ±100 at the same speed, the
+wrong wheel never moves, `motors(0, 0)` brakes at once, the watchdog stops a wheel when the
+sender is killed with `kill -9`, both at +100 and +180 cause no reset on laptop USB (Linux
+uptime and the matrix face unchanged), and opposite directions at ±130 work. **Still to do
+once mounted:** which way is forward (the signs), the reset check on the floor (more current),
+and stopping the app during a real drive.
+
 - [ ] **Wheels up** (robot on a box). One wheel at a time, from **ArduinoApps:**
       `python3 tools/deploy.py --python`:
       ```

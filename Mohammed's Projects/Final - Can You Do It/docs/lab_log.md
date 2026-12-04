@@ -708,3 +708,54 @@ so `IMU_AXES` stays `("x", "y", "z")` until it's taped on the deck tomorrow.
 - `imu_dropped` reached **3 batches, 0 readings** over about an hour: the filter threw away
   a few misaligned batches, as designed. Keep watching it tomorrow; if it grows fast, look at
   the Bridge batch reading again.
+
+**Motor bench test (night, after A5).** Wired: left motor → M1A/M1B, right → M2A/M2B, D10 →
+M1A, D12 → M1B, D11 → M2A, D13 → M2B, GND shared; the Maker Drive powered from the UNO Q's
+5 V/GND (the board on laptop USB). The Maker Drive's test buttons spun both motors and its
+power light was on. The motors were held down side by side on the table with the wheels off
+the edge, **not in their robot orientation**, so forward vs backward (`LEFT_MOTOR_SIGN` /
+`RIGHT_MOTOR_SIGN`) waits until they're mounted. `WHEELS = True` was deployed. A small test
+script ran inside the app's container: it calls `Bridge.call("motors", left, right)` every
+50 ms (like the motor loop, so the watchdog stays fed) and `motors(0, 0)` at the end, with raw
+powers (no sign settings). Before each run, the laptop said a countdown out loud (`say`)
+because Mohammed can't see my commands run; the wheel starts about 1 s after "go" (the
+script starting and connecting to the Bridge).
+1. **Left (M1) at +100, then −100, 3 s each:** turned both times, opposite directions, about
+   the same speed (so the inverted duty for backward is right); the right wheel stayed still.
+2. **Right (M2), the same:** the same result; the left wheel stayed still.
+3. **Stop:** +100 for 4 s, then `motors(0, 0)` → stopped at once (LOW/LOW brakes).
+4. **Watchdog:** +100, then the sender killed with `kill -9` (so it couldn't send a stop) →
+   the wheel stopped right away. The sketch's 300 ms watchdog works.
+5. **Both wheels at +100, then +180, on laptop USB:** both turned, faster at 180. Linux
+   didn't reset (uptime counted straight through), the app container stayed up, nothing in
+   the log. Repeated at 180 while watching the matrix: the face didn't change, so the
+   microcontroller didn't reset either. Wheels in the air draw less current than on the
+   floor, so this gets checked again on the chassis.
+6. **Turn-like (−130/+130, then +130/−130):** the wheels turned opposite ways and both
+   switched for the second run.
+
+A side note from the status during this test: `showing: sleepy` while `idle` was the normal
+"no messages for 3 minutes" sleepy face (`SLEEPY_AFTER_S`), not a problem.
+
+**Demo rehearsal (`tests/demo_rehearsal.py`, new).** It sends the professor's likely
+commands and messy phrasings over MQTT and prints each reply with its time; it only reports
+(no pass/fail, no behavior changes). Run against the board (Qwen loaded, 4 threads,
+`WHEELS = True`, wheels off the table, the MPU-6050 not on the robot). **Board times, measured
+from the laptop including the broker round trip:** 30 replies, average 3.5 s, longest 7.3 s.
+- **The professor's script works:** "do a backflip" → refused (2.5 s); "drive forward" →
+  `Drove forward 20 cm. I am done` (1.4 s); faces, text and the status all right.
+- **"turn left" and "spin" gave up after 6 s** (`I stopped turning after -0°`). Expected on
+  the bench: the motion sensor wasn't on the robot, so it never saw a turn. The time limit did
+  its job. Needs the real test on the chassis (B7).
+- **Stop during a drive:** "drive forward 3 feet", then "stop" 1.5 s later → `I stopped early
+  after 1.5 s (about 31 cm): you said stop` and `Stopped`, both 1.9 s after the drive command.
+- **Messy phrasings, right:** "can you do a backflip please?", "Do A Backflip!!", "fly to the
+  ceiling", "jump" (refused by the can't-do list); "go forward a little" (20 cm), "go back 10
+  inches", "please turn to the right 45 degrees", "spin around!!", "make a sad face", "show the
+  word hi", "how are you feeling?", "do a little dance" (asks: "spin"? — a fair offer).
+- **Messy phrasings, missed** (written down, not fixed; any fix must be judged on the dev
+  sets, not on these): "drive forwrd 2 feet" → unknown (the typo breaks the rule, and the
+  model didn't get it); "turn around" → unknown; "which way are you facing?" → unknown (no
+  rule for report_imu phrased like that); "put a smiley up" → asks "face: happy?" (B8's
+  example); "look surprised" → asks "face: confused ; clear" (the clear would wipe the face
+  right away); "creep backward 5 inches" → asks "text: BRB" (as before).
