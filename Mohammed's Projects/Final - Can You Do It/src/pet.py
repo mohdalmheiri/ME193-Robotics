@@ -55,7 +55,7 @@ import paho.mqtt.client as mqtt
 
 import baseline
 import settings
-from faces import face_frame
+from faces import face_frame, frame_for
 from imu import ImuState, describe_orientation
 from motion import Driver
 from personality import Personality
@@ -389,6 +389,9 @@ class Pet:
         self.personality = Personality(time.monotonic(), rng)
         self.pending = None                         # an open "...Want me to?" question
         self.shown = None                           # (face, eyes closed) on the matrix now
+        self.last_frame = None                      # the exact pixels sent last (only send changes)
+        self.wheels_moving = False                  # True during a drive/turn: no idle animations
+        self.was_waking = False                     # to notice the moment the model is ready
         self.was_sleepy = False                     # sleepy just before the latest message
         self.client = None
         self.stop_event = threading.Event()
@@ -424,7 +427,9 @@ class Pet:
             loader(args)                            # prints which mode it's in; returns None
             return None
         self.waking = True
+        self.was_waking = True
         set_state(state="waking_up")
+        self.personality.start_wake_up(time.monotonic())   # eyes opening (matrix only)
 
         def work():
             translator = loader(args)               # None if it failed (the pet says why)
@@ -480,10 +485,21 @@ class Pet:
     # --- drawing (main thread only) -----------------------------------------
     def draw(self, face, closed=False, force=False):
         """Show a face, unless it's already showing (saves redrawing every 0.1 s)."""
-        if force or (face, closed) != self.shown:
-            self.matrix.draw(face_frame(face, blink=closed))
-            self.shown = (face, closed)
-            set_state(showing=face)
+        self.draw_key(f"blink:{face}" if closed else face, force=force)
+
+    def draw_key(self, key, force=False):
+        """Show an animation frame (faces.frame_for), but only send it over the
+        Bridge when the pixels actually change: frames share the Bridge with
+        the motor refreshes, so idle drawing must stay rare."""
+        frame = frame_for(key)
+        face = key.rpartition(":")[2]
+        if face.startswith("dizzy_spin_"):
+            face = "dizzy"                          # /status shows the face, not the animation frame
+        self.shown = (face, key.startswith("blink:"))
+        set_state(showing=face)
+        if force or frame != self.last_frame:
+            self.matrix.draw(frame)
+            self.last_frame = frame
 
     def show_thinking(self):
         self.draw("thinking")
@@ -516,11 +532,16 @@ class Pet:
             set_state(imu_dropped={"batches": self.imu_device.dropped_batches,
                                    "readings": self.imu_device.dropped_readings})
         dark = self.read_light(now)
-        # While the model loads, the pet looks sleepy ("waking up"): passing
-        # dark=True gives the sleepy face, with dizzy and a command's result
-        # still taking priority.
-        face, closed = self.personality.face(chosen, snap["dizzy"], now, dark=dark or self.waking)
-        self.draw(face, closed)
+        if self.was_waking and not self.waking:     # the model just finished loading
+            self.was_waking = False
+            self.personality.on_model_ready(now)    # two blinks, then happy
+        if self.wheels_moving:
+            return                                  # never draw while the wheels move
+        # While the model loads, the pet looks sleepy ("waking up"), with
+        # half-open eyes now and then; dizzy and a command's result still win.
+        key = self.personality.frame(chosen, snap["dizzy"], now, dark=dark,
+                                     waking=self.waking, snap=snap)
+        self.draw_key(key)
 
     def read_light(self, now):
         """Read the photoresistor about once a second; True if it's dark."""
@@ -568,6 +589,11 @@ class Pet:
             print(f"Display failed: {e!r}")
             reply = "Sorry, something went wrong while I was doing that."
         self.personality.on_command_done(time.monotonic())
+        if self.wants_flourish(decision, actions, reply):
+            with state_lock:
+                face = pet_state["face"]
+            # Played by idle() AFTER the reply below is sent: it never delays it.
+            self.personality.start_flourish(face, time.monotonic())
         set_state(state="waking_up" if self.waking else "idle")
         self.client.publish(REPLY_TOPIC, reply)
         print(f"-> reply: {reply!r}")
@@ -575,6 +601,15 @@ class Pet:
         self.client.publish(STATUS_TOPIC, status_json(), retain=True)
 
     # --- playing a command ----------------------------------------------------
+    @staticmethod
+    def wants_flourish(decision, actions, reply):
+        """The little hop after a command: only for commands that worked and
+        don't show something themselves (not a face, text, clear, or a spin,
+        which ends dizzy), e.g. drive, turn, report_mood."""
+        if decision.command is None or not reply.endswith(DONE_REPLY):
+            return False
+        return all(not a.frames and a.new_mood is None and a.special != "spin" for a in actions)
+
     def play_all(self, actions):
         """Play the Actions in order; returns the report texts (report skills)."""
         reports = []
@@ -629,7 +664,11 @@ class Pet:
     def do_drive(self, p):
         word = "forward" if p["direction"] > 0 else "backward"
         print(f"   driving {word} for {p['seconds']:.1f} s (asked {p['asked']})")
-        driven, reason, _ = self.driver.drive(p["direction"], p["seconds"])
+        self.wheels_moving = True                   # idle() draws nothing until it's False
+        try:
+            driven, reason, _ = self.driver.drive(p["direction"], p["seconds"])
+        finally:
+            self.wheels_moving = False
         about = f"{driven:.1f} s (about {driven * settings.CM_PER_S:.0f} cm)"
         if reason:
             return f"I stopped early after {about}: {reason}."
@@ -644,7 +683,11 @@ class Pet:
             return "My motion sensor is still calibrating: keep me still for a few seconds and ask again."
         side = "left" if degrees > 0 else "right"
         print(f"   turning {side} {abs(degrees):.0f}°")
-        turned, reason = self.driver.turn(degrees)
+        self.wheels_moving = True
+        try:
+            turned, reason = self.driver.turn(degrees)
+        finally:
+            self.wheels_moving = False
         if reason:
             return f"I stopped turning after {turned:.0f}°: {reason}."
         if spin:

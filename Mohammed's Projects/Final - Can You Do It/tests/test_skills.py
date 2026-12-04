@@ -330,6 +330,7 @@ class TestUnderstand(unittest.TestCase):
 # Motion sensor, personality and hardware (no board needed)
 # ---------------------------------------------------------------------------
 import random                                            # noqa: E402
+import time                                              # noqa: E402
 
 import hardware                                          # noqa: E402
 import imu                                               # noqa: E402
@@ -908,3 +909,152 @@ class TestWakingUp(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestAnimations(unittest.TestCase):
+    """Personality animations: matrix only, never the wheels, never in the way."""
+
+    class Screen:
+        def __init__(self):
+            self.frames = []
+
+        def draw(self, bits):
+            self.frames.append(bits)
+
+    class ExplodingMotors:
+        """Fails the test if anything at all touches it."""
+        def __getattr__(self, name):
+            raise AssertionError(f"idle code touched the motors ({name})")
+
+    def make_pet(self, motors=None):
+        args = type("A", (), {"rules_first": True, "llm": None})()
+        screen = self.Screen()
+        p = pet.Pet(args, screen, hardware.FakeIMU([]), translator=None, rng=random.Random(5),
+                    motors=motors)
+        p.client = FakeClient()
+        pet.set_state(face="happy")                        # other tests change this shared state
+        return p, screen
+
+    def run_idle(self, p, start, end, snap_at=None, step=0.1):
+        """Call idle() from `start` to `end` seconds on a fake clock (time.sleep forbidden)."""
+        from unittest import mock
+        clock = [start]
+        real_snapshot = p.imu.snapshot
+        def snapshot():
+            snap = dict(real_snapshot())
+            snap.update(calibrated=True, pitch=0.0, roll=0.0)
+            if snap_at:
+                snap.update(snap_at(clock[0]))
+            return snap
+        with mock.patch.object(p.imu, "snapshot", snapshot), \
+             mock.patch("pet.time.monotonic", lambda: clock[0]), \
+             mock.patch("time.sleep", side_effect=AssertionError("idle code slept")):
+            while clock[0] < end:
+                p.idle()
+                clock[0] += step
+
+    def test_idle_animations_never_touch_the_motors(self):
+        p, screen = self.make_pet(motors=self.ExplodingMotors())
+        p.personality = personality.Personality(now=0.0, rng=random.Random(5))
+        p.waking = p.was_waking = True
+        p.personality.start_wake_up(0.0)
+        # tilted 40° from t = 100 to 104 s; the model is ready at t = 30 s
+        def snap_at(t):
+            if 29.9 < t < 30.1:
+                p.waking = False
+            return {"pitch": 40.0} if 100 <= t < 104 else {}
+        p.personality.hold_until = 0.0
+        self.run_idle(p, 0.0, settings.SLEEPY_AFTER_S + 10, snap_at=snap_at)
+        seen = set(screen.frames)
+        for key in ["peek", "whoa", "yawn", "yawn_wide", "blink:happy"]:
+            self.assertIn(faces_frame_for(key), seen, key)
+        self.assertTrue(any(faces_frame_for(f"glance_{s}:happy") in seen for s in ("left", "right")))
+
+    def test_a_frame_is_only_sent_when_it_changes(self):
+        p, screen = self.make_pet()
+        self.run_idle(p, 0.0, 60.0)
+        for a, b in zip(screen.frames, screen.frames[1:]):
+            self.assertNotEqual(a, b)                      # never the same pixels twice in a row
+        self.assertLess(len(screen.frames), 60)            # ~600 idle() calls, a few dozen frames
+
+    def test_no_idle_drawing_while_the_wheels_move(self):
+        p, screen = self.make_pet()
+        p.wheels_moving = True
+        self.run_idle(p, 0.0, 120.0)                       # glances and a yawn would be due
+        self.assertEqual(screen.frames, [])
+
+    def test_drive_sets_wheels_moving(self):
+        p, _ = self.make_pet()
+        during = []
+        class Driver:
+            def drive(self, direction, seconds):
+                during.append(p.wheels_moving)
+                return seconds, None, 0.0
+        p.driver = Driver()
+        p.do_drive({"direction": 1, "seconds": 1.0, "asked": "20 cm", "capped": False})
+        self.assertEqual(during, [True])
+        self.assertFalse(p.wheels_moving)
+
+    def test_a_message_mid_animation_is_handled_first(self):
+        p, screen = self.make_pet()
+        now = time.monotonic()
+        p.personality.last_message = now                   # no "long silence" greeting
+        p.personality.play(settings.YAWN_FRAMES, now)      # in the middle of a yawn
+        sent = []
+        p.client = type("C", (), {"publish": lambda self, topic, msg, **k: sent.append((topic, msg))})()
+        screen.frames.clear()
+        pet.commands.put(("face: sad", now))
+        p.step()
+        self.assertEqual(screen.frames[0], faces_frame_for("sad"))   # the command, no yawn frame first
+        self.assertIn((pet.REPLY_TOPIC, DONE_REPLY), sent)
+        self.assertIsNone(p.personality.anim)              # the yawn was cancelled
+
+    def test_hop_only_after_commands_that_show_nothing_themselves(self):
+        d = pet.Decision(command="report_mood")
+        self.assertTrue(pet.Pet.wants_flourish(d, run_command("report_mood")[0], "I'm happy. " + DONE_REPLY))
+        for cmd in ["face: sad", "text: HI", "clear", "spin"]:
+            self.assertFalse(pet.Pet.wants_flourish(pet.Decision(command=cmd), run_command(cmd)[0], DONE_REPLY), cmd)
+        self.assertFalse(pet.Pet.wants_flourish(pet.Decision(reply="Sorry"), [], "Sorry"))
+
+
+def faces_frame_for(key):
+    from faces import frame_for
+    return frame_for(key)
+
+
+class TestDizzyAndTilt(unittest.TestCase):
+    def test_whoa_wins_over_dizzy_while_tilted(self):
+        p = personality.Personality(now=0.0, rng=random.Random(1))
+        flat = {"calibrated": True, "pitch": 0.0, "roll": 0.0}
+        p.frame("happy", False, 0.0, snap=flat)                     # learns the resting angle
+        tilted = dict(flat, pitch=40.0)
+        self.assertEqual(p.frame("happy", True, 1.0, snap=tilted), "whoa")
+        key = p.frame("happy", True, 2.0, snap=flat)                # put back, still dizzy
+        self.assertTrue(key.startswith("dizzy_spin_"), key)
+
+    def test_dizzy_spins_through_its_frames(self):
+        from faces import DIZZY_SPIN
+        p = personality.Personality(now=0.0, rng=random.Random(1))
+        keys = {p.frame("happy", True, t * settings.DIZZY_SPIN_S + 0.01) for t in range(8)}
+        self.assertEqual(keys, set(DIZZY_SPIN))
+
+    def test_a_long_tilt_becomes_the_new_rest(self):
+        p = personality.Personality(now=0.0, rng=random.Random(1))
+        flat = {"calibrated": True, "pitch": 0.0, "roll": 0.0}
+        p.frame("happy", False, 0.0, snap=flat)
+        tilted = dict(flat, roll=-35.0)
+        self.assertEqual(p.frame("happy", False, 1.0, snap=tilted), "whoa")
+        self.assertNotEqual(p.frame("happy", False, 1.0 + settings.TILT_MAX_S + 0.1, snap=tilted), "whoa")
+
+
+class TestStatusFaceName(unittest.TestCase):
+    def test_spinning_dizzy_frames_show_as_dizzy(self):
+        class Screen:
+            def draw(self, bits):
+                pass
+        args = type("A", (), {"rules_first": True, "llm": None})()
+        p = pet.Pet(args, Screen(), hardware.FakeIMU([]), translator=None, rng=random.Random(1))
+        p.draw_key("dizzy_spin_2")
+        self.assertEqual(pet.pet_state["showing"], "dizzy")
+        p.draw_key("glance_left:happy")
+        self.assertEqual(pet.pet_state["showing"], "happy")

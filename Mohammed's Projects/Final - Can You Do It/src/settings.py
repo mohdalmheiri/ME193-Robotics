@@ -124,6 +124,23 @@ BLINK_SECONDS = 0.15        # how long the eyes stay closed
 SLEEPY_AFTER_S = 180.0      # sleepy face after this long with no messages
 GREET_AFTER_S = 180.0       # a message after this long a silence makes the pet happy
 COMMAND_HOLD_S = 3.0        # after a command, its result shows at least this long
+
+# Animations (matrix only, never the wheels; approved on the board 2026-12-03).
+# Each is a list of (frame, seconds); src/faces.py has the frames.
+WAKE_UP_FRAMES = [("sleepy", 0.6), ("peek", 0.4), ("happy", 0.5), ("peek", 0.3)]   # at start-up
+WAKE_PEEK_EVERY_S = 4.0     # while the model loads: half-open eyes every this many seconds...
+WAKE_PEEK_S = 0.4           # ...for this long
+READY_FRAMES = [("happy", 0.3), ("blink:happy", 0.15), ("happy", 0.3), ("blink:happy", 0.15)]  # model ready
+GLANCE_MIN_S = 20.0         # idle: the eyes glance left or right every 20-40 s (random)...
+GLANCE_MAX_S = 40.0
+GLANCE_S = 0.6              # ...for this long
+YAWN_FRAMES = [("yawn", 1.2), ("yawn_wide", 0.8), ("yawn", 0.4)]   # once, when it gets sleepy
+DIZZY_SPIN_S = 0.15         # dizzy (while idle): the eyes' gap moves one step this often
+FLOURISH_HOP_S = 0.15       # after a command that doesn't set a face: 2 hops up, this long each
+TILT_REACT_DEG = 25.0       # "whoa" face when pitch or roll is this far from the resting angle...
+TILT_CALM_DEG = 17.0        # ...until it's back within this
+TILT_REST_TAU_S = 20.0      # the resting angle slowly follows the real one (for a sensor mounted at an angle)
+TILT_MAX_S = 10.0           # tilted this long = it's resting like that now: accept it as the new rest
                             # before dizzy/sleepy/blinking take over again
 STEP_SECONDS = 0.1          # the main loop checks for messages this often
 

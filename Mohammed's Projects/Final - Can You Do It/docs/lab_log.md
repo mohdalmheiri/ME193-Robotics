@@ -906,3 +906,74 @@ Keep rule on dev, imu_dev, drive_dev and prof_dev (rules, qwen, rules+qwen): no 
 changed on any row. They're left out of the typo matching, because "shoot" and "scout" are one
 letter away. "scoot forward a bit" → `drive: forward` now, but the holdout score stays 14/15:
 the holdout counts what the pet did before this fix. Same for fix 3 ("drive in a circle").
+
+**Power bank test (wheels lifted, motors loose on the table).** The laptop USB unplugged and
+the UNO Q powered from a power bank through its USB-C; the Maker Drive still from the board's
+5 V. The board booted by itself, and the pet started as the power-up app and was idle about
+90 s after power-on. Commands from the laptop over Wi-Fi (ssh for the motor script, MQTT for
+"spin"), with spoken countdowns. Reset checks per step: Linux uptime (`/proc/uptime`), the
+sketch's sample counter (it counts readings since the sketch started, so a restart makes it
+smaller), `safety_stats`, the app container's uptime, the pet's status, and Mohammed watching
+the matrix.
+
+| Step | Linux uptime (s) | sample counter | reset? |
+|---|---|---|---|
+| both +100, 3 s (twice) | 103 → 121, 197 → 216 | 6,138 → 7,977, 15,492 → 17,357 | no |
+| both +180, 3 s | 262 → 281 | 21,980 → 23,848 | no |
+| both +255, 3 s | 300 → 319 | 25,645 → 27,553 | no |
+| +255 → −255 flip (2 s each, no stop between) | 335 → 354 | 29,123 → 30,992 | no |
+| "spin" over MQTT (130, gave up after 6 s: sensor not on the robot) | 376 → 397 | 33,255 → 35,278 | no |
+
+The face never changed during a run (smiley, later the normal sleepy face after 3 minutes
+without messages, which looks like dashes). **Idle auto-off:** no motors for about 12 minutes,
+uptime and status checked every 30 s: uptime rose without a break (419 → 1,138 s), status idle
+throughout, so this power bank does not switch off at the board's idle current. Caveat: wheels
+in the air draw less than on the floor (and much less than stalled), so the floor test with
+the chassis still matters. Before the swap, one false start: the board was still on the
+laptop USB (adb still saw it, uptime unbroken).
+
+**New faces (Mohammed's picks on the board).** Confused: three designs shown on the matrix for
+about 5 s each (a raised brow with a wavy mouth; a face with a "?"; an animated look-left,
+look-right, raised brow), plus the old one. He picked **the face with the "?"**, now
+`FACES["confused"]` (refusals show it too), with a blink frame where the "?" stays. Dizzy:
+he didn't like the X eyes; of three designs (spiral eyes, eyes at odd heights with a tongue,
+animated "spinning" eyes) he picked **the spinning eyes**: each eye a 3×3 ring with one
+pixel missing, the gap moving clockwise every 0.15 s (`DIZZY_SPIN_S`) while idle. The still
+`dizzy` face is its first frame, so "face: dizzy" and the model's face list are unchanged.
+The old faces are kept as `CONFUSED_V1` and `DIZZY_V1`, outside `FACES` (everything in
+`FACES` goes into the model's grammar and prompt).
+
+**Personality animations (matrix only, never the wheels).** Each one shown on the board with
+a preview script and approved before it went into the pet: wake-up (eyes open at start,
+half-open eyes every 4 s while the model loads, two blinks when it's ready), glances (eyes one
+column left or right for 0.6 s, every 20-40 s), a yawn into sleepy at 3 minutes, a small hop
+after commands that show nothing themselves (drive, turn, reports; not face, text, clear,
+spin, or a refusal), and "whoa" when tilted more than 25° from the resting angle. "whoa" was
+first shown with ring eyes and a ring mouth that looked alike; the mouth became a 5-wide
+oval. All timings are in `settings.py`.
+- **How it can't get in the way:** an animation is a list of (frame, seconds) plus a start
+  time; `Personality.frame()` returns the frame due now and never waits. The pet handles a
+  waiting message before any idle drawing, and a message cancels the animation. The hop starts
+  after the reply is sent. Frames are sent over the Bridge only when the pixels change
+  (`draw_key`), and idle drawing stops while `wheels_moving` is set (around every drive and
+  turn), so frame traffic can't delay motor refreshes. The personality has no access to the
+  motors.
+- **Tilt:** the resting angle follows the real one slowly (20 s), so a sensor mounted at an
+  angle isn't "tilted"; after 10 s tilted, the new angle becomes the rest. On the board, the
+  first try showed "whoa" and then dizzy: picking it up by hand shook it past the 300 mg
+  threshold, and dizzy was ranked above "whoa". Changed: "whoa" wins while tilted; dizzy shows
+  after it's put back if the dizziness hasn't faded. Checked on the board (status: whoa while
+  held, then dizzy).
+- `/status` "showing" says `dizzy` for the spinning frames (it briefly showed the internal
+  names `dizzy_spin_0..3`; fixed).
+- **Tests (116 now):** a few simulated minutes of idle (wake-up, model ready, a tilt, glances,
+  the yawn) with a motors object that fails the test if touched at all, and `time.sleep`
+  forbidden; frames only sent when they change (never the same pixels twice in a row); no
+  idle drawing while `wheels_moving` (checked that this test fails if the pause is removed);
+  `do_drive` sets `wheels_moving` during the drive only; a message in the middle of a yawn is
+  drawn first and cancels the yawn; the hop only after commands that show nothing themselves;
+  "whoa" beats dizzy; dizzy cycles its four frames; a long tilt becomes the new rest.
+- **Seen live in the running pet** (not just the previews): the wake-up (after a container
+  restart), the hop after "how are you feeling?", the "?" face on "do a backflip", "whoa"
+  while held tilted then the spinning eyes, and, with no messages for 3 minutes, glances and
+  then the yawn into sleepy.

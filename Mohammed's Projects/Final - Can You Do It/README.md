@@ -63,7 +63,7 @@ A desk pet on an Arduino UNO Q with wheels. The LED matrix is its face, an MPU-6
 **The motion sensor, personality and light**
 - **Shaking → dizzy:** MT2's shake measure, over 300 mg for most of a second. The dizziness level halves every 10 s, with separate on and off marks so the face doesn't flicker.
 - **Orientation:** pitch and roll come from gravity plus the gyro. Yaw is gyro only (no compass), calibrated for 2 s at startup, plus a separate turn counter that doesn't wrap at ±180° (for turns).
-- **Personality:** a command's result always shows first (at least 3 s, even when dizzy or sleepy). Then: dizzy > sleepy (after 3 minutes without messages, **or in the dark**: the photoresistor below `DARK_LEVEL`) > the chosen face. Blinking every 3–7 s, and a happy greeting after a long silence.
+- **Personality:** a command's result always shows first (at least 3 s, even when dizzy or sleepy). Then: "whoa" while tilted > dizzy (spinning eyes) > sleepy (after 3 minutes without messages, **or in the dark**: the photoresistor below `DARK_LEVEL`) > the chosen face. Blinking every 3–7 s, a happy greeting after a long silence, and small animations: eyes opening at start, glances left/right, a yawn before sleepy, a hop after a command. **Matrix only, never the wheels:** an animation is a list of frames the personality picks from without ever waiting, a message always comes first and cancels it, frames are only sent when the pixels change, and nothing animates while the wheels move (unit tests check all of this).
 - **One pet, two homes:** `src/pet.py` is one `Pet` whose `step()` handles a message or updates the face. The laptop loops over it with the fake hardware. The board app (`board_app/`) passes it to `App.run(user_loop=pet.step)` with the real hardware; its Python files are symlinks to `src/`.
 
 ### MQTT topics
@@ -117,7 +117,7 @@ Final - Can You Do It/
 │   ├── llm.py                  grammar + prompt from the whitelist, Translator, ServerTranslator
 │   ├── baseline.py             keyword rules with no AI
 │   ├── imu.py                  shake, dizziness, orientation, the turn counter
-│   ├── personality.py          blinking, sleepy (idle or dark), greeting
+│   ├── personality.py          blinking, sleepy (idle or dark), greeting, animations, tilt
 │   ├── hardware.py             fake + real matrix, IMU, motors, light; the simulated robot
 │   ├── settings.py             every setting to tune (model, sensor, wheels, personality)
 │   ├── download_models.py, faces.py, font.py
@@ -128,7 +128,7 @@ Final - Can You Do It/
 │   ├── commands_v2.csv, commands_hard_v2.csv    run 5+: one row changed for driving
 │   ├── commands_imu.csv, commands_drive.csv     the motion skills (10 and 12 rows)
 │   ├── commands_dev.csv, commands_imu_dev.csv, commands_drive_dev.csv   for prompt changes only
-│   ├── evaluate.py, test_skills.py (106 unit tests), token_example.py, send_command.py,
+│   ├── evaluate.py, test_skills.py (116 unit tests), token_example.py, send_command.py,
 │   │   demo_rehearsal.py (the demo's commands, timed), compare_board.py (board vs laptop answers),
 │   │   mqtt_eval.py (scores a set against the live pet), commands_prof_dev.csv / commands_prof_holdout.csv
 └── docs/
