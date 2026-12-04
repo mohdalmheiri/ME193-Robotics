@@ -122,7 +122,9 @@ Final - Can You Do It/
 │   ├── settings.py             every setting to tune (model, sensor, wheels, personality)
 │   ├── download_models.py, faces.py, font.py
 ├── board_app/                  the App Lab app (python/*.py link to src/; sketch: matrix,
-│                               MPU-6050, Maker Drive + watchdog, light)
+│                               MPU-6050, Maker Drive + watchdog, light); deploy_pet.py,
+│                               calibrate.py (guided calibration, laptop side)
+├── app/controller.html         phone controller: buttons, STOP, replies, live status, face preview
 ├── tests/
 │   ├── commands.csv, commands_hard.csv          runs 1-4 test sets (unchanged)
 │   ├── commands_v2.csv, commands_hard_v2.csv    run 5+: one row changed for driving
@@ -152,6 +154,8 @@ python tests/evaluate.py                     # rules, qwen, gemma, rules+qwen on
 ```
  Before the demo, `python tests/demo_rehearsal.py` sends the professor's likely commands and messy phrasings and prints each reply with its time.
 In a second terminal: `python tests/send_command.py "drive forward two feet"` (capped, and the reply says so), then "turn left", "spin around", "do a backflip", "how are you". To test "stop", send `"move forward for 3 seconds"` and, within a second, `"stop"`. From a web MQTT client use port **8081 with SSL** (browsers block plain `ws://`).
+
+**Phone controller:** open `app/controller.html` in a phone browser (serve it from the laptop with `python -m http.server 8000` in `app/`, then `http://<laptop's address>:8000/controller.html` on the same Wi-Fi). It connects to the broker on 8081 (websockets with TLS, which browsers need), sends the same plain-text messages as `tests/send_command.py`, and shows the replies, the live status (the badge turns red "pet offline" from the pet's Last Will) and a preview of the matrix from the status's `frame`. The big red STOP sends "stop".
 
 **On the board:** follow [docs/board_day.md](docs/board_day.md): llama.cpp first, then the wheels (each alone, both, the watchdog, `CM_PER_S`, turns, `KP`). Deploy with **one command**, from the project folder: `python board_app/deploy_pet.py`. It builds `board_app_build/` (real files instead of the `src/` symlinks), removes leftover links on the board, then runs the ArduinoApps kit's own `deploy.py desk-pet`. The kit's `desk-pet` folder is a symlink to `board_app_build/`. Never deploy `board_app/` directly: over USB, the links arrive broken.
 

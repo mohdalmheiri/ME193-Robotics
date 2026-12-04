@@ -21,7 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))               # board_app/
 OUT = os.path.join(os.path.dirname(HERE), "board_app_build")   # next to it, ignored by git
 
 # Laptop-only files that don't belong on the board
-SKIP = {"build.py", "deploy_pet.py", "__pycache__"}
+SKIP = {"build.py", "deploy_pet.py", "calibrate.py", "__pycache__"}   # laptop-only tools
 
 
 def build(out=OUT):

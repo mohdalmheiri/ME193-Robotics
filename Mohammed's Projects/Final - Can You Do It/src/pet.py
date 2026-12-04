@@ -86,7 +86,10 @@ NO_WORDS = {"no", "n", "nope", "nah", "cancel", "never mind", "nevermind"}   # n
 state_lock = threading.Lock()
 pet_state = {"state": "idle", "face": START_FACE, "showing": START_FACE, "dizzy": False, "shake_mg": 0,
              "light": None,
-             "last_command": None, "understood_as": None, "waiting_for": None}
+             "last_command": None, "understood_as": None, "waiting_for": None,
+             # for the phone controller (app/controller.html): tilt in whole degrees,
+             # and the matrix's pixels (104 '0'/'1', row by row) as last sent
+             "pitch": None, "roll": None, "frame": None}
 
 commands = queue.Queue()    # thread-safe mailbox: paho thread puts, main thread gets
 
@@ -500,6 +503,7 @@ class Pet:
         if force or frame != self.last_frame:
             self.matrix.draw(frame)
             self.last_frame = frame
+            set_state(frame=frame)
 
     def show_thinking(self):
         self.draw("thinking")
@@ -528,6 +532,8 @@ class Pet:
         with state_lock:
             chosen = pet_state["face"]
         set_state(dizzy=snap["dizzy"], shake_mg=round(snap["shake_mg"]))   # shake_mg: for calibrating
+        if snap.get("calibrated"):
+            set_state(pitch=round(snap["pitch"]), roll=round(snap["roll"]))
         if hasattr(self.imu_device, "dropped_batches"):                    # the real sensor only
             set_state(imu_dropped={"batches": self.imu_device.dropped_batches,
                                    "readings": self.imu_device.dropped_readings})
@@ -616,6 +622,7 @@ class Pet:
         for action in actions:
             for bits, seconds in action.frames:
                 self.matrix.draw(bits)
+                set_state(frame=bits)
                 time.sleep(seconds)
             if action.new_mood is not None:
                 set_state(face=action.new_mood)     # e.g. after "face: sleepy"

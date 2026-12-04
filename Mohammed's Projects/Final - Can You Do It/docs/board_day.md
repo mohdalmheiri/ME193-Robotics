@@ -233,6 +233,35 @@ The sensor will be taped to the deck, so (tomorrow) first work out how it's turn
 
 ## B7. The wheels (45 min)
 
+### Guided calibration (`board_app/calibrate.py`, prepared 2026-12-03)
+
+Run each step yourself in a terminal from the project folder (it speaks cues, asks
+questions, and waits for your answers). Needs `WHEELS = True` in `board_app/python/main.py`
+and a redeploy first. Each step shows the old and new `src/settings.py` line and saves only
+after you type `y`, then offers to redeploy. Copy its "Lab log:" lines into the lab log.
+
+1. **`python board_app/calibrate.py directions`** (robot on a box, wheels up): each wheel spins
+   alone at +120 for 2 s; answer "would it roll the robot forward?" → `LEFT_MOTOR_SIGN`,
+   `RIGHT_MOTOR_SIGN`; then both together to confirm.
+2. **`python board_app/calibrate.py axes`** (sensor taped on the deck): hold the robot flat,
+   on its nose, and on its right side, 3 s each → `IMU_AXES` (it refuses a mirror image or a
+   sloppy pose). After the redeploy it checks: flat → pitch and roll near 0, a 90° left turn
+   by hand → "turned" near +90.
+3. **`python board_app/calibrate.py distance`** (about 1 m of the demo surface): three
+   "drive: forward 2 s" runs, you type the cm each time → `CM_PER_S` (average) and
+   `MAX_DRIVE_S` (= `MAX_DRIVE_CM` / `CM_PER_S` + 0.5). Choose `MAX_DRIVE_CM` (about 100 on
+   the floor) in settings.py before this step.
+4. **`python board_app/calibrate.py turns`** (on the floor, a mark lined up with the front):
+   "turn: left 90" and "turn: left 180", you type the real angle → `TURN_COAST_DEG` (overshoot
+   → stop earlier). Then a 2 s drive: straight / curved / wiggled → `KP` (×1.5 or ÷1.5).
+5. **`python board_app/calibrate.py power`** (on the power bank, wheels on the floor): drive
+   forward and back, turn 180, spin; each checked for a reset (board uptime, the sketch's
+   reading number) and you report the matrix. Optional stall test: hold the robot while the
+   wheels push at 180 for 1 s (a stalled motor draws the most current).
+
+The manual checklist below is the fallback if the script can't reach the board.
+
+
 The sketch drives each wheel "sign-magnitude": the direction pin LOW for forward (duty =
 speed); HIGH for backward, with the duty inverted (255 − speed), because with the
 direction pin HIGH the Maker Drive brakes during the "on" part of each pulse. Every stop

@@ -4,6 +4,7 @@ the pet's "...Want me to?" logic. No network and no model file needed.
 Run from the project folder:   python -m unittest discover tests -v
 """
 
+import json
 import os
 import sys
 import unittest
@@ -1058,3 +1059,92 @@ class TestStatusFaceName(unittest.TestCase):
         self.assertEqual(pet.pet_state["showing"], "dizzy")
         p.draw_key("glance_left:happy")
         self.assertEqual(pet.pet_state["showing"], "happy")
+
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "board_app"))
+import build as board_build                              # noqa: E402
+import calibrate                                         # noqa: E402  (laptop calibration script)
+
+
+class TestCalibrationLogic(unittest.TestCase):
+    """board_app/calibrate.py's decisions, without the board or a person."""
+
+    def test_axes_straight_mount(self):
+        axes = calibrate.solve_axes(flat=(0.02, 0.01, 1.01), nose_down=(-0.99, 0.0, 0.05),
+                                    right_side_down=(0.0, 1.0, 0.02))
+        self.assertEqual(axes, ("x", "y", "z"))
+
+    def test_axes_turned_mount(self):
+        # the sensor's -y points forward and its x points left (the settings.py example)
+        axes = calibrate.solve_axes(flat=(0.0, 0.0, 1.0), nose_down=(0.0, 1.0, 0.0),
+                                    right_side_down=(1.0, 0.0, 0.0))
+        self.assertEqual(axes, ("-y", "x", "z"))
+
+    def test_axes_refuses_a_mirror_or_a_sloppy_pose(self):
+        with self.assertRaises(ValueError):          # a wrong pose gives a mirror image
+            calibrate.solve_axes((0, 0, 1), (-1, 0, 0), (0, -1, 0))
+        with self.assertRaises(ValueError):          # not held square: no clear "down"
+            calibrate.solve_axes((0.6, 0.0, 0.7), (-1, 0, 0), (0, 1, 0))
+        with self.assertRaises(ValueError):          # two poses on the same axis
+            calibrate.solve_axes((0, 0, 1), (0, 0, -1), (0, 1, 0))
+
+    def test_distance_and_turn_math(self):
+        self.assertEqual(calibrate.cm_per_s([41, 39, 40], 2), 20.0)
+        self.assertEqual(calibrate.max_drive_s(100, 20.0), 5.5)
+        self.assertEqual(calibrate.new_turn_coast(5.0, [90, 180], [100, 190]), 15.0)   # overshot 10
+        self.assertEqual(calibrate.new_turn_coast(5.0, [90, 180], [80, 170]), 0.0)     # never below 0
+        self.assertEqual(calibrate.new_kp(3.0, "curved"), 4.5)
+        self.assertEqual(calibrate.new_kp(3.0, "wiggled"), 2.0)
+        self.assertEqual(calibrate.new_kp(3.0, "straight"), 3.0)
+
+    def test_replace_setting_changes_one_line_and_keeps_its_comment(self):
+        text = "KP = 3.0                    # CALIBRATE: driving straight\nKPX = 1\n"
+        new, old_line, new_line = calibrate.replace_setting(text, "KP", "4.5")
+        self.assertEqual(new, "KP = 4.5                    # CALIBRATE: driving straight\nKPX = 1\n")
+        self.assertEqual(old_line, "KP = 3.0                    # CALIBRATE: driving straight")
+        with self.assertRaises(ValueError):
+            calibrate.replace_setting(text, "MISSING", "1")
+
+    def test_nothing_is_saved_without_yes(self):
+        import tempfile
+        from unittest import mock
+        with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False) as f:
+            f.write("CM_PER_S = 20.0             # CALIBRATE\n")
+        try:
+            with mock.patch.object(calibrate, "SETTINGS", f.name), \
+                 mock.patch("builtins.input", return_value="n"), mock.patch("builtins.print"):
+                self.assertFalse(calibrate.save_settings({"CM_PER_S": "18.5"}))
+            self.assertEqual(open(f.name).read(), "CM_PER_S = 20.0             # CALIBRATE\n")
+            answers = iter(["y", "n"])                      # save: yes; redeploy: no
+            with mock.patch.object(calibrate, "SETTINGS", f.name), \
+                 mock.patch("builtins.input", lambda *a: next(answers)), mock.patch("builtins.print"):
+                self.assertTrue(calibrate.save_settings({"CM_PER_S": "18.5"}))
+            self.assertEqual(open(f.name).read(), "CM_PER_S = 18.5             # CALIBRATE\n")
+        finally:
+            os.remove(f.name)
+
+    def test_reset_verdict(self):
+        a = {"uptime_s": 100.0, "reading_number": 5000}
+        self.assertTrue(calibrate.reset_verdict(a, {"uptime_s": 120.0, "reading_number": 7000}).startswith("no reset"))
+        self.assertEqual(calibrate.reset_verdict(a, {"uptime_s": 120.0, "reading_number": 30}), "SKETCH RESET")
+        self.assertEqual(calibrate.reset_verdict(a, {"uptime_s": 20.0, "reading_number": 30}), "BOARD REBOOTED")
+
+    def test_calibrate_is_not_copied_to_the_board(self):
+        self.assertIn("calibrate.py", board_build.SKIP)
+
+
+class TestStatusForController(unittest.TestCase):
+    def test_status_has_tilt_and_the_matrix_pixels(self):
+        from faces import frame_for
+        class Screen:
+            def draw(self, bits):
+                pass
+        args = type("A", (), {"rules_first": True, "llm": None})()
+        p = pet.Pet(args, Screen(), hardware.FakeIMU([]), translator=None, rng=random.Random(1))
+        p.client = FakeClient()
+        p.draw_key("sad")
+        status = json.loads(pet.status_json())
+        self.assertEqual(status["frame"], frame_for("sad"))
+        self.assertEqual(len(status["frame"]), 104)
+        self.assertIn("pitch", status)
+        self.assertIn("roll", status)

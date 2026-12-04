@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<!--
+  Desk Pet controller: one page for a phone (or laptop) browser.
+
+  It talks to the pet over MQTT on websockets, like every other tool here:
+    broker  wss://test.mosquitto.org:8081/mqtt   (8081 = websockets with TLS, which
+                                                  browsers need; the pet uses 8080)
+    sends   ME193/q/mohammed/cmd      plain text, exactly like tests/send_command.py
+    hears   ME193/q/mohammed          the pet's replies
+            ME193/q/mohammed/status   retained JSON status, every 5 s; the retained
+                                      Last Will {"state": "offline"} when the pet is gone
+  The page only sends the same text messages anything else can send, so the pet's
+  whitelist and safety rules apply unchanged ("stop" works at once, from anywhere).
+
+  The MQTT library is mqtt.js 5.17.0 from jsDelivr, pinned to that exact version;
+  the integrity hash makes the browser refuse the file if a single byte differs.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Desk Pet</title>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.17.0/dist/mqtt.min.js"
+        integrity="sha384-lZUG9jmSBWAyKNozVczkWRUdfxVgKyhOKY1Do0G71s6q+DxHIsq+JAHZNGb9nFoO"
+        crossorigin="anonymous"></script>
+<style>
+  :root { --bg: #14161c; --card: #1f2330; --text: #e9ecf3; --dim: #8b93a7; --accent: #5aa9ff;
+          --green: #3ccf7c; --amber: #f2b33d; --red: #ff4d4f; --pixel-off: #262b3a; --pixel-on: #ff8a3d; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; font: 16px/1.4 -apple-system, system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  main { max-width: 480px; margin: 0 auto; padding: 12px 12px 40px; }
+  header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  h1 { font-size: 20px; margin: 0; }
+  .badges { display: flex; gap: 6px; }
+  .badge { padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; background: var(--card); }
+  .ok { background: var(--green); color: #06210f; } .warn { background: var(--amber); color: #2b1d00; }
+  .bad { background: var(--red); color: #2a0002; }
+  #stop { width: 100%; height: 76px; border: 0; border-radius: 16px; background: var(--red); color: white;
+          font-size: 30px; font-weight: 800; letter-spacing: 2px; margin-bottom: 12px;
+          box-shadow: 0 4px 0 #a32022; position: sticky; top: 8px; z-index: 2; }
+  #stop:active { transform: translateY(3px); box-shadow: 0 1px 0 #a32022; }
+  .card { background: var(--card); border-radius: 16px; padding: 12px; margin-bottom: 12px; }
+  .card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: var(--dim); margin: 0 0 8px; }
+  #matrix { display: grid; grid-template-columns: repeat(13, 1fr); gap: 3px; margin: 0 auto 10px; max-width: 300px; }
+  #matrix div { aspect-ratio: 1; border-radius: 50%; background: var(--pixel-off); }
+  #matrix div.on { background: var(--pixel-on); box-shadow: 0 0 6px var(--pixel-on); }
+  .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; text-align: center; }
+  .facts div { background: var(--bg); border-radius: 10px; padding: 6px 2px; }
+  .facts b { display: block; font-size: 15px; } .facts span { font-size: 12px; color: var(--dim); }
+  #reply { font-size: 17px; min-height: 1.4em; white-space: pre-wrap; }
+  #replyTime, #updated { font-size: 12px; color: var(--dim); }
+  .grid { display: grid; gap: 8px; }
+  .pad { grid-template-columns: repeat(3, 1fr); }
+  .faces { grid-template-columns: repeat(5, 1fr); }
+  button { border: 0; border-radius: 12px; background: #2d3346; color: var(--text); font-size: 16px;
+           font-weight: 600; padding: 14px 6px; }
+  button:active { background: var(--accent); color: #001226; }
+  button:disabled { opacity: 0.4; }
+  .faces button { font-size: 13px; padding: 12px 2px; }
+  .row { display: flex; gap: 8px; margin-top: 8px; }
+  .row input { flex: 1; min-width: 0; border: 0; border-radius: 12px; padding: 12px; font-size: 16px;
+               background: var(--bg); color: var(--text); }
+  .row button { padding: 12px 16px; }
+  pre { white-space: pre-wrap; word-break: break-all; font-size: 12px; color: var(--dim); margin: 8px 0 0; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>🐾 Desk Pet</h1>
+    <div class="badges">
+      <span id="broker" class="badge">broker…</span>
+      <span id="pet" class="badge">pet…</span>
+    </div>
+  </header>
+
+  <button id="stop" data-cmd="stop">STOP</button>
+
+  <section class="card">
+    <h2>Face</h2>
+    <div id="matrix"></div>
+    <div class="facts">
+      <div><b id="state">–</b><span>state</span></div>
+      <div><b id="face">–</b><span>face</span></div>
+      <div><b id="tilt">–</b><span>pitch / roll</span></div>
+    </div>
+    <div id="updated">no status yet</div>
+  </section>
+
+  <section class="card">
+    <h2>Pet says</h2>
+    <div id="reply">–</div>
+    <div id="replyTime"></div>
+  </section>
+
+  <section class="card">
+    <h2>Move</h2>
+    <div class="grid pad">
+      <span></span><button data-cmd="drive: forward">▲ Forward</button><span></span>
+      <button data-cmd="turn: left">⟲ Left</button><button data-cmd="spin">🌀 Spin</button><button data-cmd="turn: right">Right ⟳</button>
+      <span></span><button data-cmd="drive: backward">▼ Back</button><span></span>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Faces</h2>
+    <div class="grid faces">
+      <button data-cmd="face: happy">😊<br>happy</button>
+      <button data-cmd="face: sad">😢<br>sad</button>
+      <button data-cmd="face: sleepy">😴<br>sleepy</button>
+      <button data-cmd="face: dizzy">😵<br>dizzy</button>
+      <button data-cmd="face: confused">❓<br>confused</button>
+    </div>
+    <div class="row">
+      <input id="text" maxlength="40" placeholder="words to show" autocomplete="off">
+      <button id="sendText">Show</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Any message</h2>
+    <div class="row" style="margin-top:0">
+      <input id="free" placeholder='e.g. "turn right 45 degrees"' autocomplete="off">
+      <button id="sendFree">Send</button>
+    </div>
+    <div class="row">
+      <button id="showStatus" style="flex:1">/status</button>
+    </div>
+    <pre id="statusJson" hidden></pre>
+  </section>
+</main>
+
+<script>
+// ---- Topics and timing -------------------------------------------------
+const BROKER = "wss://test.mosquitto.org:8081/mqtt";
+const CMD = "ME193/q/mohammed/cmd", REPLY = "ME193/q/mohammed", STATUS = "ME193/q/mohammed/status";
+const NO_NEWS_S = 15;          // the pet publishes its status every 5 s: 15 s of silence = "no news"
+const $ = (id) => document.getElementById(id);
+
+// ---- The 13 x 8 face preview: one dot per LED ----------------------------
+for (let i = 0; i < 13 * 8; i++) $("matrix").appendChild(document.createElement("div"));
+function drawFrame(bits) {      // bits: 104 characters '0'/'1', row by row (status "frame")
+  const dots = $("matrix").children;
+  for (let i = 0; i < dots.length; i++) dots[i].classList.toggle("on", bits[i] === "1");
+}
+
+// ---- Connection -----------------------------------------------------------
+let lastStatus = null, lastStatusAt = 0;
+const client = mqtt.connect(BROKER, {
+  clientId: "pet-phone-" + Math.random().toString(16).slice(2, 8),
+  reconnectPeriod: 2000,       // keep trying every 2 s if the network drops
+});
+client.on("connect", () => {
+  setBadge("broker", "broker ✓", "ok");
+  client.subscribe([REPLY, STATUS]);   // the retained status arrives right away
+});
+client.on("reconnect", () => setBadge("broker", "broker…", "warn"));
+client.on("offline", () => setBadge("broker", "no broker", "bad"));
+client.on("message", (topic, payload) => {
+  const text = payload.toString();
+  if (topic === REPLY) {
+    $("reply").textContent = text;          // textContent: shown as text, never as HTML
+    $("replyTime").textContent = new Date().toLocaleTimeString();
+  } else if (topic === STATUS) {
+    try { showStatus(JSON.parse(text)); } catch (e) { /* not JSON: ignore */ }
+  }
+});
+
+function setBadge(id, text, kind) {
+  $(id).textContent = text;
+  $(id).className = "badge " + (kind || "");
+}
+
+function showStatus(s) {
+  lastStatus = s;
+  lastStatusAt = Date.now();
+  $("statusJson").textContent = JSON.stringify(s, null, 1);
+  $("state").textContent = s.state || "–";
+  $("face").textContent = s.showing || s.face || "–";
+  $("tilt").textContent = (s.pitch ?? "–") + "° / " + (s.roll ?? "–") + "°";
+  if (s.frame) drawFrame(s.frame);
+  updatePetBadge();
+}
+
+// The pet badge: offline (its Last Will), online (a status in the last 15 s), or no news
+function updatePetBadge() {
+  if (!lastStatus) return setBadge("pet", "pet…", "");
+  const age = (Date.now() - lastStatusAt) / 1000;
+  if (lastStatus.state === "offline") setBadge("pet", "pet offline", "bad");
+  else if (age > NO_NEWS_S) setBadge("pet", "no news", "warn");
+  else setBadge("pet", "pet online", "ok");
+  $("updated").textContent = lastStatus.state === "offline" ? "the pet is offline"
+                             : "status " + Math.round(age) + " s ago";
+}
+setInterval(updatePetBadge, 1000);
+
+// ---- Sending ----------------------------------------------------------------
+function send(command) {
+  command = command.trim();
+  if (!command) return;
+  if (!client.connected) { $("reply").textContent = "Not connected to the broker yet."; return; }
+  client.publish(CMD, command);
+  $("reply").textContent = "… sent: " + command;
+  $("replyTime").textContent = "";
+}
+document.querySelectorAll("button[data-cmd]").forEach((b) =>
+  b.addEventListener("click", () => send(b.dataset.cmd)));
+$("sendText").onclick = () => { if ($("text").value.trim()) send("text: " + $("text").value); $("text").value = ""; };
+$("sendFree").onclick = () => { send($("free").value); $("free").value = ""; };
+$("text").addEventListener("keydown", (e) => { if (e.key === "Enter") $("sendText").click(); });
+$("free").addEventListener("keydown", (e) => { if (e.key === "Enter") $("sendFree").click(); });
+// /status isn't a command: it shows the latest retained status in full
+$("showStatus").onclick = () => { $("statusJson").hidden = !$("statusJson").hidden; };
+</script>
+</body>
+</html>

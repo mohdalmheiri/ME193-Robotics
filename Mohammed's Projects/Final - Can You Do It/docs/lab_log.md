@@ -977,3 +977,45 @@ oval. All timings are in `settings.py`.
   restart), the hop after "how are you feeling?", the "?" face on "do a backflip", "whoa"
   while held tilted then the spinning eyes, and, with no messages for 3 minutes, glances and
   then the yawn into sleepy.
+
+**Guided calibration, prepared for chassis day (not run yet).** `board_app/calibrate.py` (laptop,
+run by Mohammed in his own terminal: spoken cues, typed answers) with steps `directions`
+(LEFT/RIGHT_MOTOR_SIGN), `axes` (IMU_AXES from three poses: flat, on its nose, on its right
+side; refuses a mirror image or a sloppy pose), `distance` (three 2 s drives + a ruler →
+CM_PER_S, and MAX_DRIVE_S), `turns` (90 and 180 → TURN_COAST_DEG; a 2 s drive → KP), and
+`power` (the power bank test on the floor, with an optional stall test). Every change is shown
+as old/new lines and written to `src/settings.py` only after "y", then it offers to redeploy.
+It reaches the board through the kit's `deploy.py --cmd` and `board_app/python/calib_helper.py`
+(shipped with the app, never imported by it; `build.py` doesn't copy `calibrate.py` to the
+board). Steps added to board_day.md (B7). 9 unit tests for its decisions (axes, distance,
+turn and KP suggestions, the settings writer, nothing saved without "y", reset verdicts).
+**Read-only helper check on the board** (no motors): `read 3` → 278 readings, accel
+[−0.38, 0.00, 1.03] g (the same 19° tilt as on the table); `mark` → reading number, board
+uptime and safety_stats.
+
+**Phone controller (`app/controller.html`).** One page: mqtt.js 5.17.0 from jsDelivr, pinned,
+with an integrity hash (checked identical to unpkg's file); `wss://test.mosquitto.org:8081/mqtt`.
+A big red STOP, Forward/Back/Left/Right/Spin, the five faces, text, any message, /status (the
+retained JSON in full), the latest reply, state/face/pitch-roll, a 13×8 preview of the matrix,
+and badges for the broker and the pet (green online, amber "no news" after 15 s without a
+status, red offline from the Last Will). The status JSON gained `pitch`, `roll` (whole
+degrees) and `frame` (the 104 pixels last sent, including scrolling text) for it. Tested on
+Mohammed's phone with the pet running (wheels lifted): badges, buttons, replies and the face
+preview all worked. **STOP from the phone:** "drive forward 3s", then STOP 0.8 s later → "I
+stopped early after 0.8 s (about 16 cm): you said stop", then "Stopped". **Offline badge:**
+`arduino-app-cli app stop` → the status said offline 3 s later and the page showed red "pet
+offline"; started again, it came back.
+
+**The startup failure happened again (third time), and it isn't the sensor bus.** After the
+deploy for the calibration helper, the app waited 60 s for the sketch and then exited with the
+new "unplug the board" message (so `wait_for_sketch` works as designed). A second deploy (a
+fresh flash and microcontroller reset) didn't fix it; unplugging the power bank did. The
+`arduino-router` service's log has the clue: every good start of the sketch (the 01:58 boot and
+the 02:31, 02:41, 02:46 deploys) produced exactly 37 "invalid packet" lines, the sketch's start
+being heard on the serial line; the two failed flashes (03:04, 03:10) produced **none**: the
+router heard nothing from the microcontroller. So the microcontroller most likely didn't start
+running after those flashes (left halted, or stuck before `Bridge.begin()`). The I2C recovery
+runs after `Bridge.begin()`, so it couldn't have helped; it stays (harmless). It also happened
+before tonight's sketch changes (00:47), so it doesn't look caused by them. About 3 in 17
+deploys; the fix so far is a power cycle. Next time: note what the matrix shows (blank, frozen,
+or a face) before unplugging.
