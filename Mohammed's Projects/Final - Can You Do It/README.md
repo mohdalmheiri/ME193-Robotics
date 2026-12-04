@@ -135,6 +135,7 @@ Final - Can You Do It/
 │   │   mqtt_eval.py (scores a set against the live pet), commands_prof_dev.csv / commands_prof_holdout.csv
 └── docs/
     ├── board_day.md            the first hours with the hardware, step by step
+    ├── demo_day.md             the one-page demo checklist (no deploys on demo day)
     ├── lab_log.md, board_notes.md, architecture.md
     ├── model_*.csv, confidence_*.csv   run 5;   run1/ … run4/   earlier runs;   dev/   dev experiments
     └── token_example.csv       "look sad and say oops", token by token (for the video)
@@ -203,6 +204,7 @@ Driving is a **spec change** (your professor asked for it), so run 5 uses **v2**
 - **Qwen's suggestions can be silly:** it copies its prompt examples (for "creep backward 5 inches" it offered `text: BRB`, before the keyword rules learned that a direction plus a distance is a drive). The pet asks instead of acting, but it looks odd in a demo.
 - **Two demo-rehearsal phrasings still miss** (2026-12-03, left as they are): "which way are you facing?" is refused as unknown (no rule for `report_imu` phrased that way, and the model doesn't get it), and "put a smiley up" asks "…`face: happy`. Want me to?" instead of acting (the model's confidence is in the middle band).
 - **The professor-style holdout scored 14/15 on the board** (the checker printed 13/15; one row was mis-scored by a checker bug and corrected from the board log, no re-run). The miss, "scoot forward a bit", was fixed afterwards ("scoot"/"scooch" are drive words now), as was the spin hint for "drive in a circle", so both are untested by a blind set.
+- **The microcontroller sometimes doesn't start after a flash** (about 3 of 17 deploys on board night, 2026-12-03): the app then waits 60 s for the sketch and exits with "unplug the board". A second deploy doesn't fix it; unplugging the board for 5 s does. Cause unknown. Ruled out so far: tonight's sketch changes (it also happened with the older sketch), a failed upload (the deploy logs of good and bad flashes are identical), and the sensor bus held low by the MPU-6050 (an I2C bus recovery at boot was added and the failures continued; it runs after `Bridge.begin()`, and after a failed flash the `arduino-router` log shows nothing at all from the microcontroller, while every good start shows its usual burst of 37 messages). So the microcontroller most likely never starts running after those flashes. Hence the rule in [docs/demo_day.md](docs/demo_day.md): no deploys on demo day.
 - **Any message with a stop word stops the wheels and becomes `stop`,** even "write STOP" or "don't stop" (by design, the safe side).
 - **Keyword traps fire at full confidence** ("nod off" → `clear`, "are you happy or sad right now?" → `face: happy`), and the rules miss slang and typos (one typo is forgiven only in the moving words, like "forwrd").
 - **The models rarely use the motion skills, and answer `unknown` much more since run 4:** that's better refusals, but some right answers are lost.
