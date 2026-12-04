@@ -34,10 +34,14 @@ sets only):
     ("creep backward 5 inches", "scoot forward 2 feet")
   - "turn around" -> turn 180 (left unless "right" is said)
   - never clear right after a face (skills.NEVER_AFTER): it would wipe the face
+Added 2026-12-03 (later), from the professor-style dev set:
+  - "help" / "what can you do" -> help (a skill the model never sees)
+  - "wiggle" (or wobble, waggle) -> two small opposite turns
 """
 
 import re
 
+import settings
 from skills import MAX_STEPS, MAX_TEXT_CHARS, NEVER_AFTER, UNKNOWN
 
 # Text skill: its own words ("text", "word") + 3 synonyms for "show words"
@@ -71,7 +75,8 @@ YAW_WORDS = ["yaw", "direction", "heading"]
 STOP_WORDS = ["stop", "halt", "freeze"]
 SPIN_WORDS = ["spin", "twirl"]
 TURN_WORDS = ["turn", "rotate", "pivot"]
-DRIVE_WORDS = ["drive", "go", "move", "roll", "back"]     # "back" for "back up"
+DRIVE_WORDS = ["drive", "go", "move", "roll", "back",     # "back" for "back up"
+               "scoot", "scooch"]   # added AFTER the professor-style holdout (it missed "scoot forward a bit")
 FORWARD_WORDS = ["forward", "forwards", "ahead", "straight"]
 BACKWARD_WORDS = ["backward", "backwards", "back", "reverse"]
 NUMBER_WORDS = {"a": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6,
@@ -80,6 +85,12 @@ UNIT_WORDS = {"cm": "cm", "centimeter": "cm", "centimeters": "cm", "centimetre":
               "centimetres": "cm", "ft": "ft", "foot": "ft", "feet": "ft", "in": "in",
               "inch": "in", "inches": "in", "s": "s", "sec": "s", "secs": "s",
               "second": "s", "seconds": "s", "degree": "deg", "degrees": "deg"}
+
+
+# Help: the skill's own word + the plain question
+HELP_WORDS = ["help"]
+HELP_PHRASES = ["what can you do", "what do you do"]
+WIGGLE_WORDS = ["wiggle", "wobble", "waggle"]       # two small opposite turns
 
 
 # Things a small two-wheeled pet physically can't do, written from what the
@@ -94,6 +105,11 @@ CANT_DO_WORDS = [
     "swim", "swimming", "dive",                                                                     # not waterproof
     "grab", "lift", "carry", "throw", "catch", "kick", "fetch", "bring",                            # no arms
 ]
+# Driving in a circle needs curved paths; the pet only drives straight and turns
+# in place. Added AFTER the professor-style holdout run (2026-12-03), so the
+# holdout row "drive in a circle" was a blind test (refused, but without this hint).
+CIRCLE_WORDS = ["circle", "circles"]
+CIRCLE_REPLY = "I can't drive in a circle, but I can spin in place: try \"spin\"."
 CANT_DO_PHRASES = ["pick up", "pick it up"]                                                         # no arms
 CANT_DO_REPLY = "I can't do that: I'm a little pet on two wheels, with no arms, legs or wings."
 
@@ -101,8 +117,9 @@ CANT_DO_REPLY = "I can't do that: I'm a little pet on two wheels, with no arms, 
 # A typo is only forgiven in these words (all 5+ letters), so short words like
 # "go" or "in" never match by accident. The moving words matter most: a typo
 # there used to fall through to the slower model.
+# "scoot"/"scooch" are left out: one letter from "shoot" and "scout".
 TYPO_WORDS = [w for w in FORWARD_WORDS + BACKWARD_WORDS + DRIVE_WORDS + TURN_WORDS + list(UNIT_WORDS)
-              if len(w) >= 5]
+              if len(w) >= 5 and w not in ("scoot", "scooch")]
 
 
 def _one_typo_apart(a, b):
@@ -133,6 +150,12 @@ def is_cant_do(message):
     return any(w in CANT_DO_WORDS for w in _words(text)) or any(p in text for p in CANT_DO_PHRASES)
 
 
+def is_circle_drive(message):
+    """True for "drive in a circle" (a driving word + "circle"), not "do a full circle"."""
+    words = _words(message)
+    return any(w in CIRCLE_WORDS for w in words) and any(w in DRIVE_WORDS for w in words)
+
+
 def is_stop(message):
     """True if the message contains a stop word anywhere (used for the stop flag too)."""
     return any(w in STOP_WORDS for w in _words(message))
@@ -155,6 +178,8 @@ def _move_command(part):
     words = [_fix_typo(w) for w in _words(part)]     # "forwrd" counts as "forward"
     if any(w in SPIN_WORDS for w in words):
         return "spin"
+    if any(w in WIGGLE_WORDS for w in words):
+        return f"turn: left {settings.WIGGLE_DEG} ; turn: right {settings.WIGGLE_DEG}"
     turning = any(w in TURN_WORDS for w in words)
     if turning and ("left" in words or "right" in words or "around" in words):
         side = "right" if "right" in words else "left"     # "turn around": left by default
@@ -190,6 +215,13 @@ def _reset_command(part):
     words = _words(part)
     if any(w in RESET_WORDS for w in words) and any(w in YAW_WORDS for w in words):
         return "reset_yaw"
+    return None
+
+
+def _help_command(part):
+    """help if this part asks what the pet can do, else None."""
+    if any(w in HELP_WORDS for w in _words(part)) or any(p in part.lower() for p in HELP_PHRASES):
+        return "help"
     return None
 
 
@@ -254,16 +286,20 @@ def translate(message):
             continue
         command = (_reset_command(original)
                    or (_text_command(original) if _quoted(original) else None)   # quotes win
+                   or _help_command(original)
                    or _move_command(original)
                    or _report_command(original)
                    or _text_command(original)
                    or _keyword_command(original))
-        # Skip a step that repeats the one before it ("pitch and roll" is one report)
-        if command and (not commands or commands[-1] != command):
+        # A part can give two steps ("wiggle" = left, then right)
+        for step in (command.split(" ; ") if command else []):
+            # Skip a step that repeats the one before it ("pitch and roll" is one report)
+            if commands and commands[-1] == step:
+                continue
             # ...and a step that would undo the one before it (clear after a face)
             before = commands[-1].split(":")[0] if commands else None
-            if command.split(":")[0] not in NEVER_AFTER.get(before, ()):
-                commands.append(command)
+            if step.split(":")[0] not in NEVER_AFTER.get(before, ()):
+                commands.append(step)
     if not commands:
         return UNKNOWN
     return " ; ".join(commands[:MAX_STEPS])

@@ -59,7 +59,7 @@ from faces import face_frame
 from imu import ImuState, describe_orientation
 from motion import Driver
 from personality import Personality
-from skills import CAN_DO, DONE_REPLY, UNKNOWN, is_command, refusal_actions, run_command
+from skills import CAN_DO, DONE_REPLY, HELP_REPLY, UNKNOWN, is_command, refusal_actions, run_command
 
 # --- MQTT settings ---
 BROKER = "test.mosquitto.org"
@@ -261,6 +261,11 @@ def understand(message, translator, pending, args, client, now=None, on_thinking
         # once, in every mode, before the rules or the model can guess something close.
         set_state(understood_as=UNKNOWN)
         return Decision(reply=f"{baseline.CANT_DO_REPLY} {CAN_DO}")
+    if baseline.is_circle_drive(message):
+        # Curved driving isn't possible; suggest the closest thing (added after
+        # the professor-style holdout run, 2026-12-03).
+        set_state(understood_as=UNKNOWN)
+        return Decision(reply=f"{baseline.CIRCLE_REPLY} {CAN_DO}")
     if translator is None:
         if args.rules_first and not is_command(message):
             rule = baseline.translate(message)
@@ -314,7 +319,8 @@ def understand(message, translator, pending, args, client, now=None, on_thinking
         command, probs, seconds = translator.translate(message)
     except Exception as e:                              # a model error must not kill the pet
         print(f"Model failed: {e!r}")
-        return Decision(reply="Sorry, I couldn't think about that one. Please try again.")
+        return Decision(reply="Sorry, I couldn't think about that one. Please try again. "
+                              'Simple commands like "drive forward" or "text: Hi" still work.')
     from llm import confidence                         # only needed with a model
     conf = confidence(probs, args.confidence)
     print(f"   model: {command!r}  confidence {conf:.2f} ({args.confidence})  ({seconds:.2f} s)")
@@ -594,6 +600,8 @@ class Pet:
             return describe_orientation(self.imu.snapshot())
         if name == "report_mood":
             return self.mood_text()
+        if name == "help":
+            return HELP_REPLY
         if name == "reset_yaw":
             self.imu.reset_yaw()
             return "OK, this direction is 0° now."
@@ -602,7 +610,8 @@ class Pet:
                 self.motors.stop()                  # every move already ends stopped; this is extra
             return "Stopped."
         if name in ("drive", "turn", "spin") and self.driver is None:
-            return "I don't have wheels attached."
+            return ("I don't have wheels attached. I can still show text, make a face, "
+                    "clear my face, or tell you my tilt or my mood.")
         if name == "drive":
             return self.do_drive(p)
         if name in ("turn", "spin"):

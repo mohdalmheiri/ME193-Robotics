@@ -795,3 +795,114 @@ times measured from the laptop): 30 replies, average 3.0 s (was 3.5), longest 6.
 - Still missed (not touched tonight): "which way are you facing?" → unknown; "put a smiley
   up" → asks "face: happy?".
 - Stop during a drive: stopped after 1.4 s with "stop" sent at 1.5 s.
+
+**Professor-style sets (Mohammed's, written without looking at the rules).** Two new files:
+`tests/commands_prof_dev.csv` (Set A, 15 rows, for fixing) and
+`tests/commands_prof_holdout.csv` (Set B, 15 rows, run once at the very end). Mohammed
+decided the unclear rows: "what can you do?" → a friendly help reply (no "Sorry"); "look
+angry" → refuse, listing the five faces; "wiggle" → two small opposite turns (any pair of
+opposite turns of 45° or less counts); "go forward then come back" → `drive: forward ;
+drive: backward`; "dance for me" → refuse; "drive in a circle" → refuse and suggest spin.
+`tests/evaluate.py` learned "a | b" (either answer) and "<=45" (any number up to 45) for
+"wiggle", and lists the two sets.
+- **Set A before (laptop):** rules 13/15, demo mode 11/15 for the raw answer. Through the
+  pet's real decision code (the confidence check turns a guess under 0.2 into a refusal):
+  13/15. Misses: "what can you do?" (refused with "Sorry, I can't do that…") and "wiggle"
+  (`text: wiggle`, 0.18 → refused).
+- **Fixes, all approved first:** (1) a `help` skill: its reply is the ability list without
+  "Sorry"; the keyword rules catch "help", "what can you do", "what do you do"; hidden from
+  the model like `reset_yaw`, so the prompt and grammar don't change. (2) "wiggle" / "wobble"
+  / "waggle" → `turn: left 20 ; turn: right 20` (`WIGGLE_DEG` in settings). (4) Every
+  refusal says what the pet can do: added how-to text to "That's not a distance I can drive",
+  "That's not an angle I can turn", "I don't have wheels attached", and the model-failure
+  reply.
+- **Keep rule** (no row on any dev set goes from right to wrong): dev 13/11/16, imu_dev
+  5/1/5, drive_dev 8/4/9 (rules / qwen / demo) all unchanged; Set A rules 13 → 15, demo
+  11 → 13 (raw answers). Kept. Results in `docs/dev/prof_fixes/`.
+- **Set A on the board, through the live pet over MQTT** (new `tests/mqtt_eval.py`, which
+  scores the real replies): **15/15**, average 4.0 s a reply (board times via the broker).
+
+**Set B (holdout), run once on the board** after the safety work below (final sketch, test
+hook off, wheels lifted): **14/15**, average 3.6 s a reply. Results in
+`docs/prof_sets/holdout_board_run.csv`.
+- The script printed 13/15: it marked "do a 360" wrong because `understood_as` was empty.
+  The board's log shows the model answered `spin` at 0.57 confidence and the pet spun (on
+  the bench it gave up after 6 s, like every turn). The empty field was a bug in
+  `mqtt_eval.py`: for rows the model answers, it read the "thinking" status, which is sent
+  before the model answers. Fixed in the script afterwards (it now waits for the status back
+  at idle); the holdout was **not** run again.
+- **The one miss: "scoot forward a bit"** → the model guessed `text: SCOOT FORWARD A BIT` at
+  0.01 → refused. ("scoot" wasn't a drive word.) Fixed after the holdout (below).
+- "drive in a circle" → refused with the ability list, but without suggesting spin.
+  **Added after the holdout:** `baseline.is_circle_drive` ("circle" + a driving word) → "I
+  can't drive in a circle, but I can spin in place: try "spin"." plus the ability list,
+  checked in `pet.understand` right after the can't-do list. No dev or test row other than
+  the holdout row contains "circle" with a driving word, so no dev result changes. "do a full
+  circle" (drive_dev) has no driving word and stays spin.
+
+**Motor safety: the watchdog no longer depends on `loop()`** (Mohammed's point: the motor
+watchdog ran in the same loop as the sensor read, so a stuck sensor read would also freeze the
+watchdog and leave the motors running).
+- **What the core offers:** no `Wire.setWireTimeout` on the UNO Q (Wire calls Zephyr's
+  `i2c_write`/`i2c_read`). The firmware's STM32 I2C driver gives up on a transfer after 500 ms
+  (`CONFIG_I2C_STM32_TRANSFER_TIMEOUT_MSEC=500`), but the old sketch made 12 transfers per
+  sample, so a dead bus could make one pass of `loop()` take about 6 s. The chip's hardware
+  watchdog (IWDG) is in the device tree, but its driver isn't built into this firmware.
+  Sketches can use Zephyr timers, work queues, mutexes and threads (`syms-dynamic.ld`; note
+  `k_work_submit` is *not* exported, `k_work_submit_to_queue(&k_sys_work_q, …)` is).
+- **The fix (sketch):** a Zephyr timer every 20 ms queues a job on the system work queue
+  (priority −1, higher than `loop()`), which stops the wheels after 300 ms without a motor
+  command; a mutex around every wheel-pin change (never held during sensor reads; the job
+  waits at most 5 ms for it); the old check in `loop()` kept as a backup; the sensor read in
+  one 14-byte burst with failed reads skipped (the counter still advances, so Python sees the
+  gap) — the old code didn't check the read results, so a failed read became −1;
+  `safety_stats()` reports the counters; `test_freeze_loop(ms)` (test only, behind
+  `ENABLE_TEST_HOOKS`, false in the final build) busy-blocks `loop()`.
+- **Tests (wheels lifted, spoken countdowns):** freeze test (wheel running, then `loop()`
+  blocked for 2 s): the wheel stopped, and the counters showed the **new job** stopped it
+  (the loop check couldn't, it was frozen), 3 runs. Force-kill test: stopped (by the loop
+  backup, which checks every ~10 ms when `loop()` is healthy, so it usually wins). Each wheel
+  both ways: fine. SDA pulled off the sensor: reads failed fast (about 100 a second, no
+  500 ms hangs), `loop()` kept running, and with the sensor dead the wheel still stopped
+  when the sender quit without a stop. Plugged back in: the sensor recovered by itself
+  (errors stopped at 18,722, readings as before). During the first SDA run the wheel stopped
+  when Mohammed reached in, but the counters show the sketch kept driving it and the sensor
+  was still answering then, so that stop was physical (a wire or a hand), not the software.
+- **Final build:** test hook off, checked on the board: `test_freeze_loop` →
+  "method test_freeze_loop not available". Force-kill test and each wheel both ways: pass.
+
+**The "frozen microcontroller" was a startup failure.** Both times (00:47 and 01:2x) it
+happened right after a deploy that flashed the sketch, never while running: Python's first
+`draw_frame` timed out after 10 s and the app exited. Restarting the app didn't help;
+unplugging the board did (which also power-cycles the MPU-6050). Likely cause (not proven):
+the flash resets the microcontroller in the middle of a sensor read, the still-powered sensor
+holds SDA low, and the new sketch can't get through `setup()`. Two fixes, approved:
+- **I2C bus recovery at boot (sketch):** before `Wire.begin()`, 9 clock pulses on SCL and a
+  START + STOP. Wire is I2C2 on SDA = D20 (PB11), SCL = D21 (PB10), from the core's
+  `variant.h`; the bus is deferred-init, so the pins are free before `Wire.begin()`.
+  `safety_stats` now also reports whether SDA was stuck low at boot and which bus the sensor
+  answered on.
+- **Python waits for the sketch** (`hardware.wait_for_sketch`, called in `main.py` before
+  the pet starts): retries for up to 60 s, then exits with "unplug the board for 5 s".
+- **desk-pet is now the power-up app** (`arduino-app-cli properties set default …`), so the
+  MT2 safe app (which used D10 for a motor) never runs with the new wiring after a replug.
+- **Tested with 4 deploys in a row** (each compiles and flashes the sketch, so each resets the
+  microcontroller): all 4 came up without a replug, the sketch answered at once ("Sketch
+  answered after 0.0 s"), the sensor is on `Wire` (bus 0), and **SDA was never stuck at boot**
+  (flag 0 every time). So the recovery never had to act, and the stuck-SDA theory is still
+  unproven: the failure happened twice in about 9 deploys tonight, so 4 clean deploys are weak
+  evidence. If it happens again, `safety_stats` (SDA stuck at boot) and the app log ("Waiting
+  for the sketch…") will say whether the bus was the cause. The 60 s wait path itself hasn't
+  been exercised on the board (it needs a sketch that doesn't answer).
+
+**The holdout result, for the record:** `tests/mqtt_eval.py` printed **13/15**. One row ("do a
+360") was mis-scored by a bug in the checker (it read the "thinking" status, sent before the
+model answers, so `understood_as` was empty). The board's own log shows the model answered
+`spin` (0.57) and the pet spun, so the result is **corrected to 14/15 from the board log**.
+The holdout was **not re-run**; the checker was fixed afterwards.
+
+**Added after the holdout: "scoot" and "scooch" as drive words** (the holdout's one miss).
+Keep rule on dev, imu_dev, drive_dev and prof_dev (rules, qwen, rules+qwen): no answer
+changed on any row. They're left out of the typo matching, because "shoot" and "scout" are one
+letter away. "scoot forward a bit" → `drive: forward` now, but the holdout score stays 14/15:
+the holdout counts what the pet did before this fix. Same for fix 3 ("drive in a circle").

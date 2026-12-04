@@ -1,0 +1,16 @@
+message,expected,category
+scoot forward a bit,drive: forward,drive
+reverse 10 cm,drive: backward 10 cm,drive
+do a 360,spin,spin
+turn to your left,turn: left,turn
+go forward then come back,drive: forward ; drive: backward,multi
+sing a song,unknown,ood
+dance for me,unknown,ood
+show me a smile,face: happy,face
+be sad,face: sad,face
+what's your mood?,report_mood,mood
+display GO JUMBOS,text: GO JUMBOS,text
+clear the screen,clear,clear
+freeze!,stop,stop
+drive in a circle,unknown,ood
+pick up the pen,unknown,ood

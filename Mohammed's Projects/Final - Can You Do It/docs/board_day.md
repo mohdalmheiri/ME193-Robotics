@@ -246,6 +246,14 @@ uptime and the matrix face unchanged), and opposite directions at ±130 work. **
 once mounted:** which way is forward (the signs), the reset check on the floor (more current),
 and stopping the app during a real drive.
 
+**Sketch safety (2026-12-03 night):** the motor watchdog now also runs outside `loop()` (a
+Zephyr timer + the system work queue), with a lock around the wheel pins, and the sensor is
+read in one burst with failed reads skipped. `Bridge.call("safety_stats")` returns
+[watchdog-job stops, loop() backup stops, failed sensor reads]. **`ENABLE_TEST_HOOKS` in
+`board_app/sketch/sketch.ino` must stay `false` in every normal build.** It only adds
+`test_freeze_loop`, which blocks `loop()` on purpose to test the watchdog. Check after a deploy:
+`Bridge.call("test_freeze_loop", 100)` must fail with "method test_freeze_loop not available".
+
 - [ ] **Wheels up** (robot on a box). One wheel at a time, from **ArduinoApps:**
       `python3 tools/deploy.py --python`:
       ```

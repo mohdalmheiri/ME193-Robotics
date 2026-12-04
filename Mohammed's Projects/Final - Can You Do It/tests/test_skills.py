@@ -88,7 +88,7 @@ class TestWhitelist(unittest.TestCase):
 
     def test_whitelist_is_exactly_these(self):
         self.assertEqual(set(SKILLS), {"text", "face", "clear", "report_imu", "report_mood", "reset_yaw",
-                                       "drive", "turn", "spin", "stop"})
+                                       "help", "drive", "turn", "spin", "stop"})
         self.assertEqual(set(ARGUMENTS), set(SKILLS))
 
     def test_report_skills_are_special_actions(self):
@@ -566,6 +566,12 @@ class TestDriveRules(unittest.TestCase):
         self.assertEqual(baseline.translate("write forward 5 cm"), "text: forward 5 cm")   # words to show
         self.assertEqual(baseline.translate("look forward"), UNKNOWN)                 # no distance, no verb
 
+    def test_scoot_added_after_the_holdout(self):
+        self.assertEqual(baseline.translate("scoot forward a bit"), "drive: forward")
+        self.assertEqual(baseline.translate("scooch back 5 cm"), "drive: backward 5 cm")
+        self.assertEqual(baseline.translate("shoot forward"), UNKNOWN)      # not a typo of scoot
+        self.assertEqual(baseline.translate("scout ahead"), UNKNOWN)
+
     def test_turn_around(self):
         self.assertEqual(baseline.translate("turn around"), "turn: left 180")
         self.assertEqual(baseline.translate("turn around to the right"), "turn: right 180")
@@ -706,6 +712,50 @@ class TestCantDo(unittest.TestCase):
     def test_ask_band_wording(self):
         d = pet.understand("smile!", FakeTranslator("face: happy", 0.3), None, Args, FakeClient(), now=0.0)
         self.assertEqual(d.reply, 'I\'m not sure I can do that. The closest thing I can do is "face: happy". Want me to?')
+
+
+class TestProfDevFixes(unittest.TestCase):
+    """Fixes from the professor-style dev set (tests/commands_prof_dev.csv)."""
+
+    def test_help_is_friendly_and_hidden_from_the_model(self):
+        self.assertEqual(baseline.translate("what can you do?"), "help")
+        self.assertEqual(baseline.translate("help"), "help")
+        self.assertIn("help", HIDDEN_FROM_MODEL)
+        self.assertNotIn("cmd-help", llm.build_grammar())
+        actions, reply = run_command("help")
+        self.assertEqual(reply, DONE_REPLY)
+        self.assertEqual(actions[0].special, "help")
+        from skills import HELP_REPLY
+        self.assertFalse(HELP_REPLY.startswith("Sorry"))
+        for face in ["happy", "sad", "sleepy", "dizzy", "confused"]:
+            self.assertIn(face, HELP_REPLY)
+
+    def test_wiggle_is_two_small_opposite_turns(self):
+        self.assertEqual(baseline.translate("wiggle"),
+                         f"turn: left {settings.WIGGLE_DEG} ; turn: right {settings.WIGGLE_DEG}")
+        self.assertLessEqual(settings.WIGGLE_DEG, 45)
+        self.assertTrue(is_command(baseline.translate("wiggle")))
+        self.assertTrue(is_command(baseline.translate("wiggle and smile")))   # still at most 2 steps
+
+    def test_drive_in_a_circle_suggests_spin(self):
+        # added after the holdout run
+        d = pet.understand("drive in a circle", None, None, RulesFirstArgs, FakeClient(), now=0.0)
+        self.assertIsNone(d.command)
+        self.assertIn('try "spin"', d.reply)
+        from skills import CAN_DO
+        self.assertIn(CAN_DO, d.reply)
+        self.assertFalse(baseline.is_circle_drive("do a full circle"))   # that one is spin
+
+    def test_refusals_say_what_the_pet_can_do(self):
+        for bad in ["drive: forward 0 cm", "turn: left 0"]:
+            with self.assertRaises(Exception) as caught:
+                run_command_or_raise(bad)
+            self.assertIn("like this", str(caught.exception), bad)
+
+
+def run_command_or_raise(command):
+    from skills import plan
+    return plan(command)
 
 
 class TestNeverClearAfterFace(unittest.TestCase):

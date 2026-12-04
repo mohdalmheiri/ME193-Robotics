@@ -13,7 +13,7 @@ import types
 from arduino.app_utils import App
 
 import settings
-from hardware import RealIMU, RealLight, RealMatrix, RealMotors
+from hardware import RealIMU, RealLight, RealMatrix, RealMotors, wait_for_sketch
 from pet import Pet
 
 # ---- Board settings: edit here ---------------------------------------------
@@ -39,6 +39,11 @@ args = types.SimpleNamespace(
     llm=LLM, server=USE_SERVER, rules_first=True, threads=THREADS,
     quant=settings.QUANT, confidence=settings.CONFIDENCE_METHOD,
     low=settings.LOW_THRESHOLD, high=settings.HIGH_THRESHOLD, imu_replay=None, dark=False)
+
+# First make sure the microcontroller sketch answers (after a deploy it can be
+# slow to start); this exits with a clear message if it never does.
+waited = wait_for_sketch()
+print(f"Sketch answered after {waited:.1f} s.", flush=True)
 
 # The pet starts first (MQTT, status, face), then the model loads in the
 # background (about 70 s here): meanwhile keyword rules and typed commands

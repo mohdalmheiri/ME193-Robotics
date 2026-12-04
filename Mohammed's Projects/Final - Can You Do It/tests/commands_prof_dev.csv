@@ -1,0 +1,16 @@
+message,expected,category
+go forward a little,drive: forward,drive
+back up,drive: backward,drive
+turn right,turn: right,turn
+rotate 45 degrees to the left,turn: left 45,turn
+move forward 30 centimeters then turn around,drive: forward 30 cm ; turn: left 180,multi
+fly to the moon,unknown,ood
+can you jump?,unknown,ood
+what can you do?,help,help
+how are you feeling?,report_mood,mood
+are you tilted?,report_imu,imu
+look angry,unknown,ood
+write HELLO on your face,text: HELLO,text
+stop right now!,stop,stop
+wiggle,turn: left <=45 ; turn: right <=45 | turn: right <=45 ; turn: left <=45,multi
+make me a coffee,unknown,ood

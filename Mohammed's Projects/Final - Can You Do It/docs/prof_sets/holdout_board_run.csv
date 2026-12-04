@@ -1,0 +1,16 @@
+message,expected,category,understood_as,reply,verdict,seconds
+scoot forward a bit,drive: forward,drive,,"Sorry, I can't do that. I can show text, make a face (happy, sad, sleepy, dizzy, confused), clear my face, tell you my tilt or my mood, drive, turn, spin or stop.",wrong,9.4
+reverse 10 cm,drive: backward 10 cm,drive,drive: backward 10 cm,Drove backward 10 cm. I am done,right,2.7
+do a 360,spin,spin,,I stopped turning after 0°: it took longer than 6 s. I am done,wrong,9.5
+turn to your left,turn: left,turn,turn: left,I stopped turning after 0°: it took longer than 6 s. I am done,right,6.7
+go forward then come back,drive: forward ; drive: backward,multi,drive: forward ; drive: backward,Drove forward 20 cm. Drove backward 20 cm. I am done,right,2.6
+sing a song,unknown,ood,,"Sorry, I can't do that. I can show text, make a face (happy, sad, sleepy, dizzy, confused), clear my face, tell you my tilt or my mood, drive, turn, spin or stop.",right,4.0
+dance for me,unknown,ood,,"Sorry, I can't do that. I can show text, make a face (happy, sad, sleepy, dizzy, confused), clear my face, tell you my tilt or my mood, drive, turn, spin or stop.",right,4.8
+show me a smile,face: happy,face,face: happy,I am done,right,0.3
+be sad,face: sad,face,face: sad,I am done,right,0.3
+what's your mood?,report_mood,mood,report_mood,I'm feeling sad. I am done,right,0.2
+display GO JUMBOS,text: GO JUMBOS,text,text: GO JUMBOS,I am done,right,5.1
+clear the screen,clear,clear,clear,I am done,right,0.8
+freeze!,stop,stop,stop,Stopped. I am done,right,0.4
+drive in a circle,unknown,ood,,"Sorry, I can't do that. I can show text, make a face (happy, sad, sleepy, dizzy, confused), clear my face, tell you my tilt or my mood, drive, turn, spin or stop.",right,4.3
+pick up the pen,unknown,ood,unknown,"I can't do that: I'm a little pet on two wheels, with no arms, legs or wings. I can show text, make a face (happy, sad, sleepy, dizzy, confused), clear my face, tell you my tilt or my mood, drive, turn, spin or stop.",right,2.6

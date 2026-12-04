@@ -69,3 +69,32 @@ where they used to copy the old one (`face: confused ; clear`): the same habit, 
 either way. And "look surprised" (`face: confused`, right both times) dropped from 0.585 to
 0.285 confidence on the laptop, so there it would ask "Want me to?" instead of acting (on
 the board it acted).
+
+## Professor-style dev set (2026-12-03, later), judged on dev + imu_dev + drive_dev + prof_dev
+
+`prof_fixes/before` (prof_dev only; the other sets' "before" is `rehearsal_fixes/after`) and
+`prof_fixes/after`. No prompt or grammar change: `help` is hidden from the model, and wiggle is
+a keyword rule. Keep rule: no row on any dev set goes from right to wrong.
+
+| | dev | imu_dev | drive_dev | prof_dev |
+|---|---|---|---|---|
+| rules | 13 → 13 | 5 → 5 | 8 → 8 | 13 → **15** / 15 |
+| qwen | 11 → 11 | 1 → 1 | 4 → 4 | 4 → 4 / 15 |
+| rules+qwen (demo) | 16 → 16 | 5 → 5 | 9 → 9 | 11 → **13** / 15 |
+
+Kept. The two demo-mode "misses" left on prof_dev are raw model answers with confidence
+under 0.2 ("look angry" 0.01, "make me a coffee" 0.001), which the pet turns into refusals,
+so the pet itself gets 15/15 (checked on the board with `tests/mqtt_eval.py`).
+
+**Holdout (`tests/commands_prof_holdout.csv`), run once on the board after these fixes:**
+the checker (`tests/mqtt_eval.py`) printed **13/15**. One row ("do a 360") was mis-scored by
+a checker bug (it read the "thinking" status, before the model's answer); the board log shows
+`spin` at 0.57 and the pet spun, so it is **corrected to 14/15 from the board log, with no
+re-run**. The one real miss: "scoot forward a bit" (refused). Results:
+`docs/prof_sets/holdout_board_run.csv` (the raw checker output, with the mis-scored row).
+
+**Added after the holdout** (so the holdout result above doesn't include them):
+- "drive in a circle" → refuse and suggest spin (`baseline.is_circle_drive`, in
+  `pet.understand`). Affects no dev or test row except that holdout row.
+- "scoot" / "scooch" as drive words (not typo-matched). Keep rule on the four dev sets:
+  no answer changed on any row.

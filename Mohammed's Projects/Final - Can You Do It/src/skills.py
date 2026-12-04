@@ -46,7 +46,7 @@ class Action:
               None means "go back to whatever face was showing before".
     special:  something only pet.py can do, because it needs the live sensor,
               mood or motors: "report_imu", "report_mood", "reset_yaw",
-              "drive", "turn", "spin" or "stop". The skill itself stays a pure
+              "help", "drive", "turn", "spin" or "stop". The skill itself stays a pure
               function (easy to test); pet.py does the live part.
     params:   the numbers for a special, worked out here (e.g. how long to drive).
     """
@@ -95,6 +95,11 @@ def skill_report_mood(argument):
     return Action(special="report_mood")
 
 
+def skill_help(argument):
+    """help  replies with what the pet can do (for "what can you do?")."""
+    return Action(special="help")
+
+
 def skill_reset_yaw(argument):
     """reset_yaw  makes the pet's current direction the new "0 degrees"."""
     return Action(special="reset_yaw")
@@ -129,7 +134,8 @@ def plan_drive(argument):
         number, unit = str(settings.DEFAULT_DRIVE_CM), "cm"
     amount = float(number)
     if amount <= 0:
-        raise Refusal("That's not a distance I can drive.")
+        raise Refusal("That's not a distance I can drive. "
+                      'I drive like this: "drive: forward 20 cm" (units: cm, ft, in, s).')
     if unit == "s":
         seconds, asked_cm = amount, amount * settings.CM_PER_S
     else:
@@ -150,7 +156,7 @@ def plan_turn(argument):
     direction, number = m.groups()
     degrees = float(number) if number is not None else float(settings.DEFAULT_TURN_DEG)
     if degrees <= 0:
-        raise Refusal("That's not an angle I can turn.")
+        raise Refusal("That's not an angle I can turn. I turn like this: \"turn: left 90\".")
     capped = degrees > settings.MAX_TURN_DEG
     degrees = min(degrees, settings.MAX_TURN_DEG)
     return {"degrees": degrees if direction == "left" else -degrees, "capped": capped}
@@ -204,6 +210,7 @@ SKILLS = {
     "report_imu": skill_report_imu,
     "report_mood": skill_report_mood,
     "reset_yaw": skill_reset_yaw,
+    "help": skill_help,
     "drive": skill_drive,
     "turn": skill_turn,
     "spin": skill_spin,
@@ -233,6 +240,7 @@ ARGUMENTS = {
     "report_imu": None,
     "report_mood": None,
     "reset_yaw": None,
+    "help": None,
     "drive": Pattern('("forward" | "backward") (" " num " " ("cm" | "ft" | "in" | "s"))?',
                      "<forward|backward> [<number> <cm|ft|in|s>]"),
     "turn": Pattern('("left" | "right") (" " num)?', "<left|right> [<degrees>]"),
@@ -250,6 +258,7 @@ DESCRIPTIONS = {
     "report_imu": "report how the pet is tilted and turned",
     "report_mood": "say how the pet feels",
     "reset_yaw": "make the current direction 0 degrees",
+    "help": "list what the pet can do",
     "drive": f"drive straight; s = seconds; no number = {settings.DEFAULT_DRIVE_CM} cm",
     "turn": f"turn in place by this many degrees; no number = {settings.DEFAULT_TURN_DEG}",
     "spin": "turn all the way around, then look dizzy",
@@ -260,7 +269,9 @@ assert set(DESCRIPTIONS) == set(SKILLS), "every skill needs a description"
 # Skills the language model may NOT choose (not in its grammar or prompt).
 # reset_yaw is only reachable by typing it or through the keyword rules: a
 # misunderstood message should never silently reset the pet's direction.
-HIDDEN_FROM_MODEL = {"reset_yaw"}
+# help is reached through the keyword rules ("what can you do?") or by typing
+# it; keeping it out of the model leaves the prompt and grammar unchanged.
+HIDDEN_FROM_MODEL = {"reset_yaw", "help"}
 MODEL_ARGUMENTS = {k: v for k, v in ARGUMENTS.items() if k not in HIDDEN_FROM_MODEL}
 
 # Steps that must never come right after another step in one command, because
@@ -273,6 +284,9 @@ NEVER_AFTER = {"face": {"clear"}}
 # What the pet says it can do, used in refusals
 CAN_DO = (f"I can show text, make a face ({', '.join(FACES)}), clear my face, "
           "tell you my tilt or my mood, drive, turn, spin or stop.")
+# The help skill's reply: the same list, friendly, without "Sorry"
+HELP_REPLY = ("Here's what I can do: " + CAN_DO.removeprefix("I can ")
+              + ' Try "drive forward" or "text: Hi".')
 
 
 # ---------------------------------------------------------------------------

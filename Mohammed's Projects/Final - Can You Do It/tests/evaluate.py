@@ -34,6 +34,7 @@ import csv
 import json
 import os
 import platform
+import re
 import resource
 import subprocess
 import sys
@@ -62,6 +63,10 @@ TEST_SETS = {
     "hard_v2": os.path.join(HERE, "commands_hard_v2.csv"),
     "drive": os.path.join(HERE, "commands_drive.csv"),
     "drive_dev": os.path.join(HERE, "commands_drive_dev.csv"),  # judging prompt changes only
+    # Professor-style commands written by Mohammed without looking at the rules
+    # (2026-12-03): prof_dev for fixing, prof_holdout run ONCE at the very end
+    "prof_dev": os.path.join(HERE, "commands_prof_dev.csv"),
+    "prof_holdout": os.path.join(HERE, "commands_prof_holdout.csv"),
 }
 DEFAULT_SETS = ["main_v2", "hard_v2", "imu", "drive"]          # run 5 onwards (runs 1-4: main, hard[, imu])
 DOCS = os.path.join(PROJECT, "docs")
@@ -90,7 +95,29 @@ def normalize(command):
 
 
 def is_correct(got, expected):
-    return normalize(got) == normalize(expected)
+    """True if `got` matches `expected`. Two extras, for rows with more than one
+    right answer (prof_dev "wiggle"):
+      "a | b"      either a or b is right
+      "left <=45"  any number up to 45 is right (a number must be written)"""
+    for option in expected.split("|"):
+        want, have = normalize(option), normalize(got)
+        if len(want) == len(have) and all(_step_matches(h, w) for h, w in zip(have, want)):
+            return True
+    return False
+
+
+def _step_matches(have, want):
+    """One normalized step: (name, arg) against (name, arg that may contain "<=N")."""
+    if have[0] != want[0]:
+        return False
+    limit = re.fullmatch(r"(.*?)\s*<=\s*([\d.]+)", want[1])
+    if not limit:
+        return have[1] == want[1]
+    words, number = have[1].rpartition(" ")[0], have[1].rpartition(" ")[2]
+    try:
+        return words == limit.group(1).strip() and float(number) <= float(limit.group(2))
+    except ValueError:
+        return False
 
 
 def peak_memory_mb():

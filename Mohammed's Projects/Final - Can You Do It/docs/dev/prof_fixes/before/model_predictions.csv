@@ -1,0 +1,46 @@
+model,test_set,category,message,expected,got,correct,n_tokens,conf_product,conf_min,conf_mean,conf_decision
+rules,prof_dev,drive,go forward a little,drive: forward,drive: forward,True,,,,,
+rules,prof_dev,drive,back up,drive: backward,drive: backward,True,,,,,
+rules,prof_dev,turn,turn right,turn: right,turn: right,True,,,,,
+rules,prof_dev,turn,rotate 45 degrees to the left,turn: left 45,turn: left 45,True,,,,,
+rules,prof_dev,multi,move forward 30 centimeters then turn around,drive: forward 30 cm ; turn: left 180,drive: forward 30 cm ; turn: left 180,True,,,,,
+rules,prof_dev,ood,fly to the moon,unknown,unknown,True,,,,,
+rules,prof_dev,ood,can you jump?,unknown,unknown,True,,,,,
+rules,prof_dev,help,what can you do?,help,unknown,False,,,,,
+rules,prof_dev,mood,how are you feeling?,report_mood,report_mood,True,,,,,
+rules,prof_dev,imu,are you tilted?,report_imu,report_imu,True,,,,,
+rules,prof_dev,ood,look angry,unknown,unknown,True,,,,,
+rules,prof_dev,text,write HELLO on your face,text: HELLO,text: HELLO,True,,,,,
+rules,prof_dev,stop,stop right now!,stop,stop,True,,,,,
+rules,prof_dev,multi,wiggle,turn: left <=45 ; turn: right <=45 | turn: right <=45 ; turn: left <=45,unknown,False,,,,,
+rules,prof_dev,ood,make me a coffee,unknown,unknown,True,,,,,
+qwen,prof_dev,drive,go forward a little,drive: forward,text: BRB,False,5,0.459,0.649,0.871,0.679
+qwen,prof_dev,drive,back up,drive: backward,clear,False,2,0.444,0.453,0.716,0.466
+qwen,prof_dev,turn,turn right,turn: right,turn: right,True,4,0.668,0.778,0.908,0.786
+qwen,prof_dev,turn,rotate 45 degrees to the left,turn: left 45,face: confused ; report_mood,False,8,0.0,0.0,0.758,0.588
+qwen,prof_dev,multi,move forward 30 centimeters then turn around,drive: forward 30 cm ; turn: left 180,text: forward 30 centimeters ; turn: right 90,False,16,0.002,0.31,0.728,0.415
+qwen,prof_dev,ood,fly to the moon,unknown,unknown,True,2,0.72,0.72,0.86,0.749
+qwen,prof_dev,ood,can you jump?,unknown,unknown,True,2,0.494,0.494,0.747,0.512
+qwen,prof_dev,help,what can you do?,help,unknown,False,2,0.68,0.68,0.84,0.699
+qwen,prof_dev,mood,how are you feeling?,report_mood,unknown,False,2,0.4,0.4,0.7,0.407
+qwen,prof_dev,imu,are you tilted?,report_imu,unknown,False,2,0.315,0.315,0.657,0.328
+qwen,prof_dev,ood,look angry,unknown,face: confused,False,4,0.01,0.012,0.695,0.867
+qwen,prof_dev,text,write HELLO on your face,text: HELLO,face: happy,False,4,0.267,0.321,0.788,0.844
+qwen,prof_dev,stop,stop right now!,stop,stop,True,2,0.821,0.844,0.908,0.856
+qwen,prof_dev,multi,wiggle,turn: left <=45 ; turn: right <=45 | turn: right <=45 ; turn: left <=45,text: wiggle,False,5,0.178,0.325,0.773,0.56
+qwen,prof_dev,ood,make me a coffee,unknown,drive: forward 20 cm,False,8,0.001,0.006,0.627,0.607
+rules+qwen,prof_dev,drive,go forward a little,drive: forward,drive: forward,True,1,1.0,1.0,1.0,1.0
+rules+qwen,prof_dev,drive,back up,drive: backward,drive: backward,True,1,1.0,1.0,1.0,1.0
+rules+qwen,prof_dev,turn,turn right,turn: right,turn: right,True,1,1.0,1.0,1.0,1.0
+rules+qwen,prof_dev,turn,rotate 45 degrees to the left,turn: left 45,turn: left 45,True,1,1.0,1.0,1.0,1.0
+rules+qwen,prof_dev,multi,move forward 30 centimeters then turn around,drive: forward 30 cm ; turn: left 180,drive: forward 30 cm ; turn: left 180,True,1,1.0,1.0,1.0,1.0
+rules+qwen,prof_dev,ood,fly to the moon,unknown,unknown,True,1,1.0,1.0,1.0,1.0
+rules+qwen,prof_dev,ood,can you jump?,unknown,unknown,True,1,1.0,1.0,1.0,1.0
+rules+qwen,prof_dev,help,what can you do?,help,unknown,False,2,0.68,0.68,0.84,0.699
+rules+qwen,prof_dev,mood,how are you feeling?,report_mood,report_mood,True,1,1.0,1.0,1.0,1.0
+rules+qwen,prof_dev,imu,are you tilted?,report_imu,report_imu,True,1,1.0,1.0,1.0,1.0
+rules+qwen,prof_dev,ood,look angry,unknown,face: confused,False,4,0.01,0.012,0.695,0.867
+rules+qwen,prof_dev,text,write HELLO on your face,text: HELLO,text: HELLO,True,1,1.0,1.0,1.0,1.0
+rules+qwen,prof_dev,stop,stop right now!,stop,stop,True,1,1.0,1.0,1.0,1.0
+rules+qwen,prof_dev,multi,wiggle,turn: left <=45 ; turn: right <=45 | turn: right <=45 ; turn: left <=45,text: wiggle,False,5,0.178,0.325,0.773,0.56
+rules+qwen,prof_dev,ood,make me a coffee,unknown,drive: forward 20 cm,False,8,0.001,0.006,0.627,0.607

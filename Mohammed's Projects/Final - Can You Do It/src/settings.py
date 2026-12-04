@@ -165,6 +165,7 @@ LEFT_MOTOR_SIGN = 1
 RIGHT_MOTOR_SIGN = 1
 YAW_SIGN = 1                # +1: turning left counts as positive degrees
 
+WIGGLE_DEG = 20             # "wiggle": turn this far left, then right (keyword rules)
 SPIN_DIZZY_S = 3.0          # after "spin": how long the dizzy face shows
 
 # Light sensor (photoresistor on A0, read through a voltage divider: 0-1023)

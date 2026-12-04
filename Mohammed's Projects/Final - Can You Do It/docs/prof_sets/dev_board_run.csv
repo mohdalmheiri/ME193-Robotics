@@ -1,0 +1,16 @@
+message,expected,category,understood_as,reply,verdict,seconds
+go forward a little,drive: forward,drive,drive: forward,Drove forward 20 cm. I am done,right,1.5
+back up,drive: backward,drive,drive: backward,Drove backward 20 cm. I am done,right,1.4
+turn right,turn: right,turn,turn: right,I stopped turning after -0°: it took longer than 6 s. I am done,right,6.7
+rotate 45 degrees to the left,turn: left 45,turn,turn: left 45,I stopped turning after 0°: it took longer than 6 s. I am done,right,6.7
+move forward 30 centimeters then turn around,drive: forward 30 cm ; turn: left 180,multi,drive: forward 30 cm ; turn: left 180,Drove forward 30 cm. I stopped turning after 0°: it took longer than 6 s. I am done,right,8.5
+fly to the moon,unknown,ood,unknown,"I can't do that: I'm a little pet on two wheels, with no arms, legs or wings. I can show text, make a face (happy, sad, sleepy, dizzy, confused), clear my face, tell you my tilt or my mood, drive, turn, spin or stop.",right,2.4
+can you jump?,unknown,ood,unknown,"I can't do that: I'm a little pet on two wheels, with no arms, legs or wings. I can show text, make a face (happy, sad, sleepy, dizzy, confused), clear my face, tell you my tilt or my mood, drive, turn, spin or stop.",right,2.4
+what can you do?,help,help,help,"Here's what I can do: show text, make a face (happy, sad, sleepy, dizzy, confused), clear my face, tell you my tilt or my mood, drive, turn, spin or stop. Try ""drive forward"" or ""text: Hi"". I am done",right,0.3
+how are you feeling?,report_mood,mood,report_mood,I'm feeling happy. I am done,right,0.3
+are you tilted?,report_imu,imu,report_imu,"Pitch 20°, roll 1°, turned 1° since start (that last one drifts slowly). I am done",right,0.3
+look angry,unknown,ood,,"Sorry, I can't do that. I can show text, make a face (happy, sad, sleepy, dizzy, confused), clear my face, tell you my tilt or my mood, drive, turn, spin or stop.",right,5.5
+write HELLO on your face,text: HELLO,text,text: HELLO,I am done,right,4.0
+stop right now!,stop,stop,stop,Stopped. I am done,right,0.2
+wiggle,turn: left <=45 ; turn: right <=45 | turn: right <=45 ; turn: left <=45,multi,turn: left 20 ; turn: right 20,I stopped turning after 0°: it took longer than 6 s. I stopped turning after -0°: it took longer than 6 s. I am done,right,13.3
+make me a coffee,unknown,ood,,"Sorry, I can't do that. I can show text, make a face (happy, sad, sleepy, dizzy, confused), clear my face, tell you my tilt or my mood, drive, turn, spin or stop.",right,6.7

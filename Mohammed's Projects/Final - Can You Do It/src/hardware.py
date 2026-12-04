@@ -307,6 +307,33 @@ class FakeMotors:
         return self.sim.describe()
 
 
+def wait_for_sketch(seconds=60.0, tries_every=5.0):
+    """Wait until the microcontroller sketch answers the Bridge (board only).
+
+    Right after a deploy the sketch can take a while to start, and once (board
+    night) it never answered at all. Instead of crashing on the first
+    "draw_frame timed out", keep asking for up to `seconds`, then stop with a
+    clear message. A hung microcontroller isn't fixed by waiting: unplugging
+    the board for 5 s is.
+    """
+    import sys
+    import time
+    from arduino.app_utils import Bridge          # only exists on the board
+    start = time.monotonic()
+    while True:
+        try:
+            Bridge.call("safety_stats", timeout=tries_every)
+            return time.monotonic() - start
+        except Exception as e:
+            waited = time.monotonic() - start
+            if waited >= seconds:
+                print(f"The microcontroller isn't answering after {waited:.0f} s ({e!r}). "
+                      "Unplug the board's USB-C for 5 s, plug it back in, and start the app again.",
+                      flush=True)
+                sys.exit(1)
+            print(f"Waiting for the sketch to answer ({waited:.0f} s so far)...", flush=True)
+
+
 class RealMotors:
     """The two TT motors through the Maker Drive (board_app/sketch/sketch.ino).
 
