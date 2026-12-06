@@ -34,6 +34,10 @@ sets only):
     ("creep backward 5 inches", "scoot forward 2 feet")
   - "turn around" -> turn 180 (left unless "right" is said)
   - never clear right after a face (skills.NEVER_AFTER): it would wipe the face
+Added 2026-12-06, chat replies for social messages (chat_reply below): a short
+uppercase text, then a fitting face, for greetings, compliments, how the user feels,
+and good news. Display only (text + face, never the wheels). Checked AFTER the
+commands: a message with a real command is always the command.
 Added 2026-12-03 (later), from the professor-style dev set:
   - "help" / "what can you do" -> help (a skill the model never sees)
   - "wiggle" (or wobble, waggle) -> two small opposite turns
@@ -142,6 +146,60 @@ def _fix_typo(word):
         if _one_typo_apart(word, known):
             return known
     return word
+
+
+# ---------------------------------------------------------------------------
+# Chat replies (2026-12-06): social messages get "text: <SHORT> ; face: <face>".
+# The text comes first so the pet ends on the face, not on a scrolled-away text.
+# ---------------------------------------------------------------------------
+GREETINGS = ["good morning", "good afternoon", "good evening", "morning", "howdy", "hiya"]
+GREETING_WORD = re.compile(r"^(h+i+|he+y+|hello+)$")          # hi, hiii, hey, heyyy, hello
+GREETING_FILLER = {"buddy", "pet", "there", "friend", "pal", "u", "you", "awake", "little", "guy",
+                   "robot", "how", "is", "it", "it's", "going", "today", "doing", "whats", "what's",
+                   "up", "sup", "are", "again"}
+PRAISE = ["cute", "adorable", "awesome", "amazing", "cool", "the best", "smart"]
+YOU_ARE = re.compile(r"\b(you're|youre|you are|ur|you look|you looking|you're looking)\b")
+WELL_DONE = ["good job", "nice job", "great job", "well done", "great work", "nice work"]
+FIRST_PERSON = re.compile(r"^(i'm|im|i am|i feel|i'm feeling|im feeling|i am feeling)\b")
+FEELINGS = [  # (words, text, face)
+    (["tired", "sleepy", "exhausted"], "REST UP", "sleepy"),
+    (["stressed", "worried", "anxious", "overwhelmed"], "YOU GOT THIS", "happy"),
+    (["sad", "down", "upset", "lonely"], "HUGS", "sad"),
+    (["sick"], "GET WELL", "sad"),
+    (["happy", "great", "excited"], "YAY!", "happy"),
+]
+GOOD_NEWS = re.compile(r"\b(i|we) (passed|aced|won)\b"
+                       r"|\bi got (a |an )?(\d+|perfect|full marks|the job|a good grade|good grades)\b")
+LETTER_GRADE = re.compile(r"\b[Ii] got an? [AB][+-]?(?![a-z])")   # capital A/B only: "I got a cold" isn't a grade
+
+
+def chat_reply(message):
+    """A chat reply ("text: YAY! ; face: happy") if the message is social, else None."""
+    text = message.lower().strip()
+    words = re.findall(r"[a-z0-9']+", text)
+    if not words:
+        return None
+    # greeting: starts with a greeting, and the rest is only friendly filler
+    for g in GREETINGS:
+        if text.startswith(g):
+            rest = words[len(g.split()):]
+            if all(w in GREETING_FILLER for w in rest):
+                return "text: MORNING! ; face: happy" if "morning" in g else "text: HI! ; face: happy"
+    if GREETING_WORD.match(words[0]) and all(w in GREETING_FILLER for w in words[1:]):
+        return "text: HI! ; face: happy"
+    # compliment
+    if (YOU_ARE.search(text) and any(re.search(rf"\b{p}\b", text) for p in PRAISE)) \
+            or any(p in text for p in WELL_DONE):
+        return "text: THANKS! ; face: happy"
+    # good news
+    if GOOD_NEWS.search(text) or LETTER_GRADE.search(message):
+        return "text: YAY! ; face: happy"
+    # how the user feels: first person + a feeling word
+    if FIRST_PERSON.match(text):
+        for feeling_words, reply, face in FEELINGS:
+            if any(w in feeling_words for w in words):
+                return f"text: {reply} ; face: {face}"
+    return None
 
 
 def is_cant_do(message):
@@ -300,6 +358,14 @@ def translate(message):
             before = commands[-1].split(":")[0] if commands else None
             if step.split(":")[0] not in NEVER_AFTER.get(before, ()):
                 commands.append(step)
-    if not commands:
-        return UNKNOWN
-    return " ; ".join(commands[:MAX_STEPS])
+    result = " ; ".join(commands[:MAX_STEPS]) if commands else UNKNOWN
+    # Chat only when the commands found nothing, or only a face ("I'm tired" was a
+    # face command before), or, for a first-person message, a mood report ("I feel
+    # sick" has "feel", a report_mood keyword): a real command (drive, text, ...) wins
+    first_person = FIRST_PERSON.match(message.lower().strip()) is not None
+    replaceable = lambda c: c.startswith("face:") or (first_person and c == "report_mood")
+    if result == UNKNOWN or all(replaceable(c) for c in commands):
+        reply = chat_reply(message)
+        if reply:
+            return reply
+    return result

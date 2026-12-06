@@ -67,6 +67,8 @@ TEST_SETS = {
     # (2026-12-03): prof_dev for fixing, prof_holdout run ONCE at the very end
     "prof_dev": os.path.join(HERE, "commands_prof_dev.csv"),
     "prof_holdout": os.path.join(HERE, "commands_prof_holdout.csv"),
+    # Chat replies for social messages (2026-12-06), written fresh for this feature
+    "chat_dev": os.path.join(HERE, "commands_chat_dev.csv"),
 }
 DEFAULT_SETS = ["main_v2", "hard_v2", "imu", "drive"]          # run 5 onwards (runs 1-4: main, hard[, imu])
 DOCS = os.path.join(PROJECT, "docs")

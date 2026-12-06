@@ -1269,3 +1269,72 @@ class TestEveryStopPhraseSkipsTheModel(unittest.TestCase):
             for args in (Args, RulesFirstArgs):                          # every mode
                 decision = pet.understand(message, self.NoModel(), None, args, FakeClient(), now=0.0)
                 self.assertEqual(decision.command, "stop", (path, message))
+
+
+class TestChatReplies(unittest.TestCase):
+    """Social messages get "text: <SHORT> ; face: <face>" from the keyword rules (2026-12-06).
+    Display only: never the wheels, and never the model."""
+
+    CASES = [  # (message, expected reply) -- written for these tests, not from any data set
+        ("hey there buddy", "text: HI! ; face: happy"),
+        ("good afternoon!", "text: HI! ; face: happy"),
+        ("morning, pet", "text: MORNING! ; face: happy"),
+        ("you're so smart", "text: THANKS! ; face: happy"),
+        ("great work today", "text: THANKS! ; face: happy"),
+        ("i am worried about tomorrow", "text: YOU GOT THIS ; face: happy"),
+        ("I'm feeling down", "text: HUGS ; face: sad"),
+        ("im sleepy", "text: REST UP ; face: sleepy"),
+        ("I got an A in math", "text: YAY! ; face: happy"),
+        ("we passed the inspection", "text: YAY! ; face: happy"),
+    ]
+
+    def test_each_category(self):
+        for message, reply in self.CASES:
+            self.assertEqual(baseline.translate(message), reply, message)
+
+    def test_replies_are_display_only_and_end_on_the_face(self):
+        for _, reply in self.CASES:
+            actions, done = run_command(reply)
+            self.assertEqual(done, DONE_REPLY)
+            self.assertTrue(all(a.special is None for a in actions), reply)      # no wheels, no reports
+            self.assertEqual([bool(a.frames) for a in actions], [True, False])    # text, then the face
+            self.assertIsNotNone(actions[-1].new_mood)
+
+    def test_commands_win_over_chat(self):
+        self.assertEqual(baseline.translate("hey, drive forward"), "drive: forward")
+        self.assertEqual(baseline.translate("good job, now spin"), "spin")
+        self.assertEqual(baseline.translate("look tired"), "face: sleepy")       # not first person
+        self.assertEqual(baseline.translate("how do you feel?"), "report_mood")  # a question, not a feeling
+        self.assertEqual(baseline.translate("I got a cold"), UNKNOWN)             # not good news
+
+    def test_stop_still_wins(self):
+        for m in ["hey, stop!", "good morning, stop", "I'm tired, stop"]:
+            self.assertEqual(baseline.translate(m), "stop", m)
+
+    def test_the_demo_phrases_still_reach_the_model(self):
+        for m in ["type HELLO", "yo put a smiley up", "you look like you need a nap"]:
+            self.assertEqual(baseline.translate(m), UNKNOWN, m)
+
+    def test_chat_never_touches_the_motors_or_the_model(self):
+        class ExplodingMotors:
+            def __getattr__(self, name):
+                raise AssertionError(f"chat touched the motors ({name})")
+
+        class NoModel:
+            def translate(self, message, every_token=False):
+                raise AssertionError(f"chat asked the model: {message!r}")
+
+        class Screen:
+            def draw(self, bits):
+                pass
+        args = type("A", (), {"rules_first": True, "llm": "qwen", "confidence": "product",
+                              "low": 0.2, "high": 0.5})()
+        p = pet.Pet(args, Screen(), hardware.FakeIMU([]), translator=NoModel(), rng=random.Random(1),
+                    motors=ExplodingMotors())
+        sent = []
+        p.client = type("C", (), {"publish": lambda self, topic, msg, **k: sent.append(msg)})()
+        from unittest import mock
+        with mock.patch("time.sleep"):                                  # no real waiting for the text
+            for message, _ in self.CASES:
+                p.handle(message, time.monotonic())
+        self.assertEqual(sum(1 for m in sent if m == DONE_REPLY), len(self.CASES))

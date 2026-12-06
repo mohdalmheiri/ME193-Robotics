@@ -1,0 +1,29 @@
+message,expected,category
+good morning pet,text: MORNING! ; face: happy,greeting
+"hello there, buddy",text: HI! ; face: happy,greeting
+hiii,text: HI! ; face: happy,greeting
+hey you awake?,text: HI! ; face: happy,greeting
+good evening,text: HI! ; face: happy,greeting
+you look adorable today,text: THANKS! ; face: happy,compliment
+"you're the best, pet",text: THANKS! ; face: happy,compliment
+nice job!,text: THANKS! ; face: happy,compliment
+well done little robot,text: THANKS! ; face: happy,compliment
+you are so cool,text: THANKS! ; face: happy,compliment
+i'm exhausted after practice,text: REST UP ; face: sleepy,feeling
+I am so stressed about finals,text: YOU GOT THIS ; face: happy,feeling
+im feeling lonely,text: HUGS ; face: sad,feeling
+I feel sick today,text: GET WELL ; face: sad,feeling
+i'm really excited,text: YAY! ; face: happy,feeling
+I passed my driving test!,text: YAY! ; face: happy,good news
+i aced the chem exam,text: YAY! ; face: happy,good news
+I got a 100 on the essay,text: YAY! ; face: happy,good news
+we won the game,text: YAY! ; face: happy,good news
+I got the job!,text: YAY! ; face: happy,good news
+"hey, spin around",spin,not chat
+"good job, now turn left",turn: left,not chat
+"hi, show HELLO",text: HELLO,not chat
+I'm going to drive forward,drive: forward,not chat
+"good morning, stop",stop,not chat
+you look sad,face: sad,not chat
+I got a cold,unknown,not chat
+look tired,face: sleepy,not chat

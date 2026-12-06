@@ -1236,3 +1236,37 @@ or offered. **Decision: keep the current model.** The wishes were mostly chat an
 which the generated data barely had, so round 2 learned "not a clear command → refuse". The
 board's extra model files (round 2, the 1.5B) were deleted; the training tools and per-row
 results are kept in `training/` (no weights). The code is frozen again.
+
+## 2026-12-06 (evening): Chat replies for social messages
+
+New timeline: demo Tuesday morning, code freeze Monday 6 pm. Social messages now get a reply
+from the keyword rules (`chat_reply` in src/baseline.py): a short uppercase text, then a face,
+so the pet ends on the face (Mohammed's change: text first). Built only from the existing text
+and face skills, so it's display only. Categories: greetings (start with hi/hey/hello/good
+morning… and only friendly filler after) → MORNING! or HI! + happy; compliments ("you're / you
+look" + a praise word, "good job", "well done") → THANKS! + happy; the user's feelings (first
+person "I'm / I feel" + a feeling word) → REST UP + sleepy, YOU GOT THIS + happy, HUGS + sad,
+GET WELL + sad, YAY! + happy; good news ("I passed / aced / won", "I got" + a number, grade or
+"the job") → YAY! + happy. Order: stop words, can't-do list, commands, then chat (chat replaces
+only "nothing found", a face-only match, or, for a first-person message, a report_mood match,
+since "I feel" contains a report_mood keyword), then the model.
+- Built with a NEW dev set, `tests/commands_chat_dev.csv` (28 rows: 5 per category + 8 that must
+  not be chat); the blind set that inspired it was not used or re-scored.
+- Two bugs caught while building: "I got a cold" read as a letter grade (now only a capital A/B
+  counts), and "I feel sick" taken as a mood question.
+- **Regression:** the keyword rules on all 181 existing dev/test rows: **0 answers changed**.
+  Existing dev sets in the pet's real order (current model): pet accuracy 45 → 45, wrong actions
+  4 → 4. Chat dev set: 27/28, 0 wrong actions (the miss: "I got a cold" isn't chat, and the model
+  asks about it). The three demo phrases still go to the model with the same answers. 6 new unit
+  tests (140): each category, display only and ending on the face, commands win, stop wins, the
+  demo phrases still reach the model, and a pet run with motors and a model that fail if touched.
+  Three words (nice, COLD, COOL) were removed from the training generator's word list, because
+  its leakage test found them in the new chat rows.
+- **Board rehearsal** (one deploy, started fine): "good morning pet" → MORNING!, then ended on
+  the happy face (checked by eye and in the status); "I'm so stressed about my exam" → YOU GOT
+  THIS + happy; "I got a 95 on my quiz!" → YAY! + happy; "you're so cute" → THANKS! + happy;
+  "type HELLO" → model 0.80, thinking face then HELLO; "yo put a smiley up" → model 0.37, asked,
+  "yes" → happy; "you look like you need a nap" → model 0.49, asked, "yes" → sleepy; "hey, drive
+  forward" → drove 20 cm, no HI!; "drive forward 2 s" + "good morning, stop" 0.8 s later →
+  stopped after 0.8 s (about 22 cm), no MORNING!. Mohammed's ideas from the rehearsal: a hop after
+  good news, and a yawn before a commanded sleepy face (next).

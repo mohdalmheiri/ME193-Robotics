@@ -55,10 +55,11 @@ CLOSERS = ["", "", "", " please", " for me", " now", " thanks", " ok?", "!", "."
 TEXT_VERBS = ["show", "display", "put up", "print", "spell", "scroll", "write out", "put"]
 TEXT_PLACES = ["", "", " on the screen", " on your display", " on the matrix", " on the lights"]
 # (none of these appears in any test/dev message: checked by a script; MOON, GO TEAM, PLAY,
-# ok, yes and 42 were removed for that reason, and ROBOT LIFE as too close to a test word)
-WORDS = ["taco", "BANANA", "LOL", "STAR", "pizza time", "UNO Q", "FRIDAY", "ME193", "CAKE", "nice",
+# ok, yes and 42 were removed for that reason, and ROBOT LIFE as too close to a test word;
+# "nice", "COLD" and "COOL" were removed on 2026-12-06: the chat dev set uses those words)
+WORDS = ["taco", "BANANA", "LOL", "STAR", "pizza time", "UNO Q", "FRIDAY", "ME193", "CAKE",
          "RAIN", "SUN", "TUFTS", "maple", "OUCH", "HOORAY", "NO WAY", "brb soon", "ZOOM", "dog",
-         "CAT NAP", "HOT", "COLD", "PEACE", "LATER", "snack", "GAME ON", "7 PM", "COOL", "BAGEL"]
+         "CAT NAP", "HOT", "PEACE", "LATER", "snack", "GAME ON", "7 PM", "BAGEL"]
 
 # face: "show a face: happy, sad, sleepy, dizzy, confused" (everyday words for each feeling)
 FEELINGS = {
