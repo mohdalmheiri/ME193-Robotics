@@ -16,3 +16,7 @@ training/r2/
 training/convert_*.log
 training/quantize_*.log
 training/fuse_*.log
+
+# Video renders (large; rebuilt by the Manim scripts in docs/video/scenes)
+docs/video/renders/
+docs/video/media/

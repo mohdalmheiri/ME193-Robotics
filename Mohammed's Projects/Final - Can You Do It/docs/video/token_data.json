@@ -1,0 +1,1836 @@
+{
+ "model": "qwen2.5-0.5b-instruct-q4_k_m",
+ "vocab_size": 151936,
+ "prompt_example": [
+  {
+   "role": "system",
+   "content": "You turn messages to a desk pet into pet commands.\nCommands:\ntext: <words>  (show up to 40 characters of text)\nface: <name>  (show a face: happy, sad, sleepy, dizzy, confused)\nclear  (turn the face off)\nreport_imu  (report how the pet is tilted and turned)\nreport_mood  (say how the pet feels)\ndrive: <forward|backward> [<number> <cm|ft|in|s>]  (drive straight; s = seconds; no number = 20 cm)\nturn: <left|right> [<degrees>]  (turn in place by this many degrees; no number = 90)\nspin  (turn all the way around, then look dizzy)\nstop  (stop moving)\nUse up to 2 commands joined by \" ; \", in the order asked. If the message asks for anything else, answer unknown. Answer with commands only."
+  },
+  {
+   "role": "user",
+   "content": "let everyone know: BRB"
+  },
+  {
+   "role": "assistant",
+   "content": "text: BRB"
+  },
+  {
+   "role": "user",
+   "content": "i feel down, cry with me"
+  },
+  {
+   "role": "assistant",
+   "content": "face: sad"
+  },
+  {
+   "role": "user",
+   "content": "go dark"
+  },
+  {
+   "role": "assistant",
+   "content": "clear"
+  },
+  {
+   "role": "user",
+   "content": "spin until you're woozy"
+  },
+  {
+   "role": "assistant",
+   "content": "face: dizzy"
+  },
+  {
+   "role": "user",
+   "content": "look confused, then tell me your mood"
+  },
+  {
+   "role": "assistant",
+   "content": "face: confused ; report_mood"
+  },
+  {
+   "role": "user",
+   "content": "water my plants"
+  },
+  {
+   "role": "assistant",
+   "content": "unknown"
+  },
+  {
+   "role": "user",
+   "content": "what time is it?"
+  },
+  {
+   "role": "assistant",
+   "content": "unknown"
+  },
+  {
+   "role": "user",
+   "content": "are you upside down?"
+  },
+  {
+   "role": "assistant",
+   "content": "report_imu"
+  },
+  {
+   "role": "user",
+   "content": "what kind of day are you having?"
+  },
+  {
+   "role": "assistant",
+   "content": "report_mood"
+  },
+  {
+   "role": "user",
+   "content": "look sad and say oops"
+  }
+ ],
+ "messages": [
+  {
+   "message": "drive forward two feet",
+   "answer": "drive: forward 2 ft",
+   "steps": [
+    {
+     "so_far": "",
+     "chosen": "drive",
+     "chosen_raw": 0.6143395669739468,
+     "chosen_allowed": 0.6509649078581561,
+     "raw_top": [
+      {
+       "token": "drive",
+       "p": 0.6143395669739468,
+       "logit": 21.81810760498047,
+       "allowed": true
+      },
+      {
+       "token": "text",
+       "p": 0.16519247476377963,
+       "logit": 20.504671096801758,
+       "allowed": true
+      },
+      {
+       "token": "unknown",
+       "p": 0.08508863616700155,
+       "logit": 19.84125328063965,
+       "allowed": true
+      },
+      {
+       "token": "report",
+       "p": 0.028679222108948608,
+       "logit": 18.753732681274414,
+       "allowed": true
+      },
+      {
+       "token": "stop",
+       "p": 0.022220163951785058,
+       "logit": 18.498559951782227,
+       "allowed": true
+      },
+      {
+       "token": "turn",
+       "p": 0.01707263793086728,
+       "logit": 18.235036849975586,
+       "allowed": true
+      },
+      {
+       "token": "forward",
+       "p": 0.01071819592327307,
+       "logit": 17.769502639770508,
+       "allowed": false
+      },
+      {
+       "token": "driver",
+       "p": 0.007749680537072024,
+       "logit": 17.44521141052246,
+       "allowed": false
+      },
+      {
+       "token": "face",
+       "p": 0.005286889770948087,
+       "logit": 17.062789916992188,
+       "allowed": true
+      },
+      {
+       "token": "move",
+       "p": 0.0035255310487996685,
+       "logit": 16.657590866088867,
+       "allowed": false
+      }
+     ],
+     "logit_max": 21.81810760498047,
+     "logit_min": -12.79944133758545,
+     "logit_median": -0.8891414403915405,
+     "allowed_top": [
+      {
+       "token": "drive",
+       "p": 0.6509649078581561
+      },
+      {
+       "token": "text",
+       "p": 0.1750408241538917
+      },
+      {
+       "token": "unknown",
+       "p": 0.09016140125087747
+      },
+      {
+       "token": "report",
+       "p": 0.030389003380580003
+      },
+      {
+       "token": "stop",
+       "p": 0.023544872831022298
+      },
+      {
+       "token": "turn",
+       "p": 0.018090464581836052
+      },
+      {
+       "token": "face",
+       "p": 0.005602080506638443
+      },
+      {
+       "token": "dr",
+       "p": 0.002335218873870344
+      },
+      {
+       "token": "spin",
+       "p": 0.0015286183408596233
+      },
+      {
+       "token": "clear",
+       "p": 0.0005512764488498256
+      }
+     ],
+     "n_allowed": 34,
+     "favourite_crossed_out": false
+    },
+    {
+     "so_far": "drive",
+     "chosen": ":",
+     "chosen_raw": 0.9240142793827784,
+     "chosen_allowed": 1.0,
+     "raw_top": [
+      {
+       "token": ":",
+       "p": 0.9240142793827784,
+       "logit": 18.706045150756836,
+       "allowed": true
+      },
+      {
+       "token": ";",
+       "p": 0.026506735389580885,
+       "logit": 15.154716491699219,
+       "allowed": false
+      },
+      {
+       "token": " :",
+       "p": 0.022806453115401505,
+       "logit": 15.004361152648926,
+       "allowed": false
+      },
+      {
+       "token": "",
+       "p": 0.014053020117266503,
+       "logit": 14.52015495300293,
+       "allowed": false
+      },
+      {
+       "token": " ",
+       "p": 0.00719799395442575,
+       "logit": 13.851119995117188,
+       "allowed": false
+      },
+      {
+       "token": " ;",
+       "p": 0.0025767629999847424,
+       "logit": 12.823851585388184,
+       "allowed": false
+      },
+      {
+       "token": ":text",
+       "p": 0.0008066226953526997,
+       "logit": 11.662418365478516,
+       "allowed": false
+      },
+      {
+       "token": ":s",
+       "p": 0.00014257057552996414,
+       "logit": 9.929399490356445,
+       "allowed": false
+      },
+      {
+       "token": ":.",
+       "p": 0.0001156581833663038,
+       "logit": 9.72020149230957,
+       "allowed": false
+      },
+      {
+       "token": ":true",
+       "p": 5.328037166118296e-05,
+       "logit": 8.945130348205566,
+       "allowed": false
+      }
+     ],
+     "logit_max": 18.706045150756836,
+     "logit_min": -17.024372100830078,
+     "logit_median": -3.7084193229675293,
+     "allowed_top": [
+      {
+       "token": ":",
+       "p": 1.0
+      }
+     ],
+     "n_allowed": 1,
+     "favourite_crossed_out": false
+    },
+    {
+     "so_far": "drive:",
+     "chosen": " forward",
+     "chosen_raw": 0.9926444186788894,
+     "chosen_allowed": 0.9953829461322343,
+     "raw_top": [
+      {
+       "token": " forward",
+       "p": 0.9926444186788894,
+       "logit": 26.284921646118164,
+       "allowed": true
+      },
+      {
+       "token": " ",
+       "p": 0.004309632483272909,
+       "logit": 20.845401763916016,
+       "allowed": true
+      },
+      {
+       "token": " unknown",
+       "p": 0.0015355305092289394,
+       "logit": 19.813425064086914,
+       "allowed": false
+      },
+      {
+       "token": " backward",
+       "p": 0.00028600440155443144,
+       "logit": 18.132801055908203,
+       "allowed": true
+      },
+      {
+       "token": " <",
+       "p": 0.00026416748010302574,
+       "logit": 18.053377151489258,
+       "allowed": false
+      },
+      {
+       "token": " +",
+       "p": 0.0002458116584532956,
+       "logit": 17.981359481811523,
+       "allowed": false
+      },
+      {
+       "token": "\u524d\u8fdb",
+       "p": 8.733395627336583e-05,
+       "logit": 16.946533203125,
+       "allowed": false
+      },
+      {
+       "token": " >",
+       "p": 8.555561956000355e-05,
+       "logit": 16.925960540771484,
+       "allowed": false
+      },
+      {
+       "token": "forward",
+       "p": 6.245382341524066e-05,
+       "logit": 16.611221313476562,
+       "allowed": false
+      },
+      {
+       "token": "_forward",
+       "p": 5.624997356411975e-05,
+       "logit": 16.50659942626953,
+       "allowed": false
+      }
+     ],
+     "logit_max": 26.284921646118164,
+     "logit_min": -15.250895500183105,
+     "logit_median": -3.0016679763793945,
+     "allowed_top": [
+      {
+       "token": " forward",
+       "p": 0.9953829461322343
+      },
+      {
+       "token": " ",
+       "p": 0.004321521984334102
+      },
+      {
+       "token": " backward",
+       "p": 0.000286793436268873
+      },
+      {
+       "token": " for",
+       "p": 5.873674397877901e-06
+      },
+      {
+       "token": " back",
+       "p": 2.1451440925890414e-06
+      },
+      {
+       "token": " f",
+       "p": 7.120636887629644e-07
+      },
+      {
+       "token": " fo",
+       "p": 5.619387450555913e-09
+      },
+      {
+       "token": " b",
+       "p": 1.920387529136029e-09
+      },
+      {
+       "token": " ba",
+       "p": 1.599322749121449e-11
+      },
+      {
+       "token": " bac",
+       "p": 9.21532011106644e-12
+      }
+     ],
+     "n_allowed": 10,
+     "favourite_crossed_out": false
+    },
+    {
+     "so_far": "drive: forward",
+     "chosen": " ",
+     "chosen_raw": 0.9348417643380081,
+     "chosen_allowed": 0.9841995564345138,
+     "raw_top": [
+      {
+       "token": " ",
+       "p": 0.9348417643380081,
+       "logit": 20.911354064941406,
+       "allowed": true
+      },
+      {
+       "token": " ;",
+       "p": 0.01500693955674573,
+       "logit": 16.779489517211914,
+       "allowed": true
+      },
+      {
+       "token": " [",
+       "p": 0.014474265642262587,
+       "logit": 16.743349075317383,
+       "allowed": false
+      },
+      {
+       "token": " unknown",
+       "p": 0.00999639556243799,
+       "logit": 16.373201370239258,
+       "allowed": false
+      },
+      {
+       "token": " <",
+       "p": 0.008151012031996578,
+       "logit": 16.169118881225586,
+       "allowed": false
+      },
+      {
+       "token": ";",
+       "p": 0.006101671217688742,
+       "logit": 15.879539489746094,
+       "allowed": false
+      },
+      {
+       "token": " [<",
+       "p": 0.0038442922410353423,
+       "logit": 15.417566299438477,
+       "allowed": false
+      },
+      {
+       "token": "<",
+       "p": 0.0023520000290610356,
+       "logit": 14.92624282836914,
+       "allowed": false
+      },
+      {
+       "token": "[",
+       "p": 0.0011069597399515493,
+       "logit": 14.17259407043457,
+       "allowed": false
+      },
+      {
+       "token": " |",
+       "p": 0.0005129175022794233,
+       "logit": 13.403336524963379,
+       "allowed": false
+      }
+     ],
+     "logit_max": 20.911354064941406,
+     "logit_min": -12.796473503112793,
+     "logit_median": -1.8988242149353027,
+     "allowed_top": [
+      {
+       "token": " ",
+       "p": 0.9841995564345138
+      },
+      {
+       "token": " ;",
+       "p": 0.01579927621831027
+      },
+      {
+       "token": "",
+       "p": 6.673759595650203e-07
+      },
+      {
+       "token": "",
+       "p": 4.996870758316384e-07
+      },
+      {
+       "token": "",
+       "p": 7.111964635597618e-11
+      },
+      {
+       "token": "",
+       "p": 7.10480761691817e-11
+      },
+      {
+       "token": "",
+       "p": 7.098945691892791e-11
+      },
+      {
+       "token": "",
+       "p": 7.098314409799928e-11
+      }
+     ],
+     "n_allowed": 8,
+     "favourite_crossed_out": false
+    },
+    {
+     "so_far": "drive: forward ",
+     "chosen": "2",
+     "chosen_raw": 0.9985082827442405,
+     "chosen_allowed": 0.9994603226413351,
+     "raw_top": [
+      {
+       "token": "2",
+       "p": 0.9985082827442405,
+       "logit": 26.21898651123047,
+       "allowed": true
+      },
+      {
+       "token": " ",
+       "p": 0.000810709496857389,
+       "logit": 19.10287857055664,
+       "allowed": false
+      },
+      {
+       "token": "1",
+       "p": 0.00037721633053898723,
+       "logit": 18.337787628173828,
+       "allowed": true
+      },
+      {
+       "token": "0",
+       "p": 7.314918069516238e-05,
+       "logit": 16.69746971130371,
+       "allowed": true
+      },
+      {
+       "token": " unknown",
+       "p": 6.841702208796556e-05,
+       "logit": 16.630590438842773,
+       "allowed": false
+      },
+      {
+       "token": "5",
+       "p": 3.583119033050886e-05,
+       "logit": 15.983787536621094,
+       "allowed": true
+      },
+      {
+       "token": "3",
+       "p": 2.4750827459018488e-05,
+       "logit": 15.6138277053833,
+       "allowed": true
+      },
+      {
+       "token": " [",
+       "p": 2.214848761046068e-05,
+       "logit": 15.502737998962402,
+       "allowed": false
+      },
+      {
+       "token": " ;",
+       "p": 1.308932285175783e-05,
+       "logit": 14.976765632629395,
+       "allowed": false
+      },
+      {
+       "token": "4",
+       "p": 1.0886932130916984e-05,
+       "logit": 14.792531967163086,
+       "allowed": true
+      }
+     ],
+     "logit_max": 26.21898651123047,
+     "logit_min": -11.68616008758545,
+     "logit_median": -1.4523255825042725,
+     "allowed_top": [
+      {
+       "token": "2",
+       "p": 0.9994603226413351
+      },
+      {
+       "token": "1",
+       "p": 0.00037757599204877635
+      },
+      {
+       "token": "0",
+       "p": 7.321892567341151e-05
+      },
+      {
+       "token": "5",
+       "p": 3.58653540158228e-05
+      },
+      {
+       "token": "3",
+       "p": 2.477442643724862e-05
+      },
+      {
+       "token": "4",
+       "p": 1.0897312409102667e-05
+      },
+      {
+       "token": "9",
+       "p": 6.555679399738467e-06
+      },
+      {
+       "token": "7",
+       "p": 4.01561250238946e-06
+      },
+      {
+       "token": "8",
+       "p": 3.701285897497406e-06
+      },
+      {
+       "token": "6",
+       "p": 3.0559571543001095e-06
+      }
+     ],
+     "n_allowed": 11,
+     "favourite_crossed_out": false
+    },
+    {
+     "so_far": "drive: forward 2",
+     "chosen": " ft",
+     "chosen_raw": 0.09400880307434992,
+     "chosen_allowed": 0.9393843797662478,
+     "raw_top": [
+      {
+       "token": "",
+       "p": 0.8031032605435078,
+       "logit": 15.800411224365234,
+       "allowed": false
+      },
+      {
+       "token": " ft",
+       "p": 0.09400880307434992,
+       "logit": 13.655316352844238,
+       "allowed": true
+      },
+      {
+       "token": " feet",
+       "p": 0.02993512840074544,
+       "logit": 12.510960578918457,
+       "allowed": false
+      },
+      {
+       "token": " fe",
+       "p": 0.01017010308993958,
+       "logit": 11.431380271911621,
+       "allowed": false
+      },
+      {
+       "token": "-foot",
+       "p": 0.008992219426910104,
+       "logit": 11.308287620544434,
+       "allowed": false
+      },
+      {
+       "token": " inch",
+       "p": 0.004117000869978836,
+       "logit": 10.527052879333496,
+       "allowed": false
+      },
+      {
+       "token": " ",
+       "p": 0.002866826162214314,
+       "logit": 10.165133476257324,
+       "allowed": true
+      },
+      {
+       "token": " ;",
+       "p": 0.0026849174390088924,
+       "logit": 10.099577903747559,
+       "allowed": false
+      },
+      {
+       "token": " FTC",
+       "p": 0.002277319427168199,
+       "logit": 9.934926986694336,
+       "allowed": false
+      },
+      {
+       "token": "_fe",
+       "p": 0.002226862038945475,
+       "logit": 9.912521362304688,
+       "allowed": false
+      }
+     ],
+     "logit_max": 15.800411224365234,
+     "logit_min": -15.542608261108398,
+     "logit_median": -3.388380527496338,
+     "allowed_top": [
+      {
+       "token": " ft",
+       "p": 0.9393843797662478
+      },
+      {
+       "token": " ",
+       "p": 0.02864680357816553
+      },
+      {
+       "token": "0",
+       "p": 0.01386778417719618
+      },
+      {
+       "token": ".",
+       "p": 0.005703198988330236
+      },
+      {
+       "token": " s",
+       "p": 0.004823772563425104
+      },
+      {
+       "token": " in",
+       "p": 0.004294322818128786
+      },
+      {
+       "token": " cm",
+       "p": 0.002740240147441991
+      },
+      {
+       "token": " f",
+       "p": 0.0003687035612043411
+      },
+      {
+       "token": " i",
+       "p": 6.487889233710472e-05
+      },
+      {
+       "token": "2",
+       "p": 4.0968906793831224e-05
+      }
+     ],
+     "n_allowed": 19,
+     "favourite_crossed_out": true
+    },
+    {
+     "so_far": "drive: forward 2 ft",
+     "chosen": "",
+     "chosen_raw": 0.9786875555339573,
+     "chosen_allowed": 0.9863825526142496,
+     "raw_top": [
+      {
+       "token": "",
+       "p": 0.9786875555339573,
+       "logit": 18.803010940551758,
+       "allowed": true
+      },
+      {
+       "token": " ;",
+       "p": 0.010741933928130928,
+       "logit": 14.290953636169434,
+       "allowed": true
+      },
+      {
+       "token": ";",
+       "p": 0.003963141997794985,
+       "logit": 13.293835639953613,
+       "allowed": false
+      },
+      {
+       "token": " ",
+       "p": 0.0027686827847883465,
+       "logit": 12.93517017364502,
+       "allowed": true
+      },
+      {
+       "token": " (",
+       "p": 0.0009049389901175355,
+       "logit": 11.816910743713379,
+       "allowed": false
+      },
+      {
+       "token": "\n\n",
+       "p": 0.0004744307071904371,
+       "logit": 11.171158790588379,
+       "allowed": false
+      },
+      {
+       "token": "\n",
+       "p": 0.0003564226442546375,
+       "logit": 10.885160446166992,
+       "allowed": false
+      },
+      {
+       "token": " ;\n",
+       "p": 0.0002988680565739462,
+       "logit": 10.70904541015625,
+       "allowed": false
+      },
+      {
+       "token": ".",
+       "p": 0.0001900532773063473,
+       "logit": 10.25634765625,
+       "allowed": false
+      },
+      {
+       "token": ",",
+       "p": 9.581684342846415e-05,
+       "logit": 9.571481704711914,
+       "allowed": false
+      }
+     ],
+     "logit_max": 18.803010940551758,
+     "logit_min": -14.939701080322266,
+     "logit_median": -2.8283631801605225,
+     "allowed_top": [
+      {
+       "token": "",
+       "p": 0.9863825526142496
+      },
+      {
+       "token": " ;",
+       "p": 0.01082639310996712
+      },
+      {
+       "token": " ",
+       "p": 0.002790451740390912
+      },
+      {
+       "token": "",
+       "p": 6.013775860713802e-07
+      },
+      {
+       "token": "",
+       "p": 2.8968778669011064e-10
+      },
+      {
+       "token": "",
+       "p": 2.894476023945625e-10
+      },
+      {
+       "token": "",
+       "p": 2.8941558367130583e-10
+      },
+      {
+       "token": "",
+       "p": 2.892551293928258e-10
+      }
+     ],
+     "n_allowed": 8,
+     "favourite_crossed_out": false
+    }
+   ],
+   "crossed_out_steps": [
+    6
+   ],
+   "confidence_product_raw": 0.04839307761797237
+  },
+  {
+   "message": "what's the weather like today?",
+   "answer": "unknown",
+   "steps": [
+    {
+     "so_far": "",
+     "chosen": "unknown",
+     "chosen_raw": 0.9229465246033559,
+     "chosen_allowed": 0.9388228009436855,
+     "raw_top": [
+      {
+       "token": "unknown",
+       "p": 0.9229465246033559,
+       "logit": 23.70201873779297,
+       "allowed": true
+      },
+      {
+       "token": "text",
+       "p": 0.03147037150450349,
+       "logit": 20.32349395751953,
+       "allowed": true
+      },
+      {
+       "token": "report",
+       "p": 0.02285375612730317,
+       "logit": 20.003562927246094,
+       "allowed": true
+      },
+      {
+       "token": "Unknown",
+       "p": 0.0036796152276736436,
+       "logit": 18.177255630493164,
+       "allowed": false
+      },
+      {
+       "token": " unknown",
+       "p": 0.0036140035315792734,
+       "logit": 18.159263610839844,
+       "allowed": false
+      },
+      {
+       "token": "drive",
+       "p": 0.002080809489774954,
+       "logit": 17.60720443725586,
+       "allowed": true
+      },
+      {
+       "token": "turn",
+       "p": 0.0014510413275590842,
+       "logit": 17.246728897094727,
+       "allowed": true
+      },
+      {
+       "token": "known",
+       "p": 0.0012465006633856485,
+       "logit": 17.09478759765625,
+       "allowed": false
+      },
+      {
+       "token": " Unknown",
+       "p": 0.0007747851705277319,
+       "logit": 16.619277954101562,
+       "allowed": false
+      },
+      {
+       "token": "face",
+       "p": 0.0005861943048431276,
+       "logit": 16.340343475341797,
+       "allowed": true
+      }
+     ],
+     "logit_max": 23.70201873779297,
+     "logit_min": -11.33414077758789,
+     "logit_median": 0.134874626994133,
+     "allowed_top": [
+      {
+       "token": "unknown",
+       "p": 0.9388228009436855
+      },
+      {
+       "token": "text",
+       "p": 0.032011716318335534
+      },
+      {
+       "token": "report",
+       "p": 0.02324688025532077
+      },
+      {
+       "token": "drive",
+       "p": 0.002116603011491117
+      },
+      {
+       "token": "turn",
+       "p": 0.001476001747782203
+      },
+      {
+       "token": "face",
+       "p": 0.0005962778606339862
+      },
+      {
+       "token": "unk",
+       "p": 0.0004576872645556241
+      },
+      {
+       "token": "spin",
+       "p": 0.0004006287019292016
+      },
+      {
+       "token": "stop",
+       "p": 0.0003054765557067286
+      },
+      {
+       "token": "un",
+       "p": 0.00022935215495133133
+      }
+     ],
+     "n_allowed": 34,
+     "favourite_crossed_out": false
+    },
+    {
+     "so_far": "unknown",
+     "chosen": "",
+     "chosen_raw": 0.9999369691643827,
+     "chosen_allowed": 0.9999999134570069,
+     "raw_top": [
+      {
+       "token": "",
+       "p": 0.9999369691643827,
+       "logit": 23.457975387573242,
+       "allowed": true
+      },
+      {
+       "token": "",
+       "p": 1.2255063536121767e-05,
+       "logit": 12.148467063903809,
+       "allowed": false
+      },
+      {
+       "token": ";",
+       "p": 9.42608978662126e-06,
+       "logit": 11.886009216308594,
+       "allowed": false
+      },
+      {
+       "token": ".",
+       "p": 7.509137621384098e-06,
+       "logit": 11.658648490905762,
+       "allowed": false
+      },
+      {
+       "token": "\n",
+       "p": 4.9691475884550446e-06,
+       "logit": 11.245776176452637,
+       "allowed": false
+      },
+      {
+       "token": " ;",
+       "p": 1.7661189077118105e-06,
+       "logit": 10.211312294006348,
+       "allowed": false
+      },
+      {
+       "token": "</tool_call>",
+       "p": 1.5237664710433333e-06,
+       "logit": 10.063713073730469,
+       "allowed": false
+      },
+      {
+       "token": "<tool_call>",
+       "p": 1.388433615289369e-06,
+       "logit": 9.970704078674316,
+       "allowed": false
+      },
+      {
+       "token": ",",
+       "p": 1.329620691760595e-06,
+       "logit": 9.927421569824219,
+       "allowed": false
+      },
+      {
+       "token": ":",
+       "p": 7.21968679441189e-07,
+       "logit": 9.316754341125488,
+       "allowed": false
+      }
+     ],
+     "logit_max": 23.457975387573242,
+     "logit_min": -14.246491432189941,
+     "logit_median": -1.7979586124420166,
+     "allowed_top": [
+      {
+       "token": "",
+       "p": 0.9999999134570069
+      },
+      {
+       "token": "",
+       "p": 8.648921213740058e-08
+      },
+      {
+       "token": "",
+       "p": 1.345434603657173e-11
+      },
+      {
+       "token": "",
+       "p": 1.3444889659208643e-11
+      },
+      {
+       "token": "",
+       "p": 1.3443835087289552e-11
+      },
+      {
+       "token": "",
+       "p": 1.3437752879956562e-11
+      }
+     ],
+     "n_allowed": 6,
+     "favourite_crossed_out": false
+    }
+   ],
+   "crossed_out_steps": [],
+   "confidence_product_raw": 0.92288835051268
+  },
+  {
+   "message": "drive forward 2 feet",
+   "answer": "drive: forward 2 ft",
+   "steps": [
+    {
+     "so_far": "",
+     "chosen": "drive",
+     "chosen_raw": 0.7309679164315476,
+     "chosen_allowed": 0.7665366107792292,
+     "raw_top": [
+      {
+       "token": "drive",
+       "p": 0.7309679164315476,
+       "logit": 22.216136932373047,
+       "allowed": true
+      },
+      {
+       "token": "text",
+       "p": 0.10501187045503627,
+       "logit": 20.275840759277344,
+       "allowed": true
+      },
+      {
+       "token": "unknown",
+       "p": 0.060734838087156545,
+       "logit": 19.72828483581543,
+       "allowed": true
+      },
+      {
+       "token": "report",
+       "p": 0.02130550230414691,
+       "logit": 18.68073272705078,
+       "allowed": true
+      },
+      {
+       "token": "stop",
+       "p": 0.013338212991344455,
+       "logit": 18.212400436401367,
+       "allowed": true
+      },
+      {
+       "token": "turn",
+       "p": 0.011668129801114988,
+       "logit": 18.078628540039062,
+       "allowed": true
+      },
+      {
+       "token": "forward",
+       "p": 0.008325836117022143,
+       "logit": 17.741130828857422,
+       "allowed": false
+      },
+      {
+       "token": "driver",
+       "p": 0.007927675491391529,
+       "logit": 17.692127227783203,
+       "allowed": false
+      },
+      {
+       "token": "face",
+       "p": 0.004863211644440146,
+       "logit": 17.203466415405273,
+       "allowed": true
+      },
+      {
+       "token": "move",
+       "p": 0.002977122774244755,
+       "logit": 16.712724685668945,
+       "allowed": false
+      }
+     ],
+     "logit_max": 22.216136932373047,
+     "logit_min": -12.626605987548828,
+     "logit_median": -0.9017680883407593,
+     "allowed_top": [
+      {
+       "token": "drive",
+       "p": 0.7665366107792292
+      },
+      {
+       "token": "text",
+       "p": 0.11012171869752517
+      },
+      {
+       "token": "unknown",
+       "p": 0.06369017831976756
+      },
+      {
+       "token": "report",
+       "p": 0.02234222208670524
+      },
+      {
+       "token": "stop",
+       "p": 0.01398724670454688
+      },
+      {
+       "token": "turn",
+       "p": 0.012235897733435447
+      },
+      {
+       "token": "face",
+       "p": 0.005099854162724156
+      },
+      {
+       "token": "dr",
+       "p": 0.002847503227691595
+      },
+      {
+       "token": "spin",
+       "p": 0.0011588444079327538
+      },
+      {
+       "token": "clear",
+       "p": 0.000580006851052606
+      }
+     ],
+     "n_allowed": 34,
+     "favourite_crossed_out": false
+    },
+    {
+     "so_far": "drive",
+     "chosen": ":",
+     "chosen_raw": 0.9478358649040609,
+     "chosen_allowed": 1.0,
+     "raw_top": [
+      {
+       "token": ":",
+       "p": 0.9478358649040609,
+       "logit": 19.25640296936035,
+       "allowed": true
+      },
+      {
+       "token": ";",
+       "p": 0.019141076832888366,
+       "logit": 15.354058265686035,
+       "allowed": false
+      },
+      {
+       "token": " :",
+       "p": 0.01493332392519159,
+       "logit": 15.105816841125488,
+       "allowed": false
+      },
+      {
+       "token": "",
+       "p": 0.007353541961399974,
+       "logit": 14.397403717041016,
+       "allowed": false
+      },
+      {
+       "token": " ",
+       "p": 0.007083117531632176,
+       "logit": 14.359935760498047,
+       "allowed": false
+      },
+      {
+       "token": " ;",
+       "p": 0.0016210085193135,
+       "logit": 12.885270118713379,
+       "allowed": false
+      },
+      {
+       "token": ":text",
+       "p": 0.0005892201475105888,
+       "logit": 11.873266220092773,
+       "allowed": false
+      },
+      {
+       "token": ":s",
+       "p": 0.00010604238012959134,
+       "logit": 10.158305168151855,
+       "allowed": false
+      },
+      {
+       "token": ":.",
+       "p": 9.656990631458991e-05,
+       "logit": 10.064733505249023,
+       "allowed": false
+      },
+      {
+       "token": " unknown",
+       "p": 4.744657409114213e-05,
+       "logit": 9.354070663452148,
+       "allowed": false
+      }
+     ],
+     "logit_max": 19.25640296936035,
+     "logit_min": -16.80952262878418,
+     "logit_median": -3.6190662384033203,
+     "allowed_top": [
+      {
+       "token": ":",
+       "p": 1.0
+      }
+     ],
+     "n_allowed": 1,
+     "favourite_crossed_out": false
+    },
+    {
+     "so_far": "drive:",
+     "chosen": " forward",
+     "chosen_raw": 0.9954290781489434,
+     "chosen_allowed": 0.9974906724598255,
+     "raw_top": [
+      {
+       "token": " forward",
+       "p": 0.9954290781489434,
+       "logit": 26.83411407470703,
+       "allowed": true
+      },
+      {
+       "token": " ",
+       "p": 0.0022267885366867805,
+       "logit": 20.73150062561035,
+       "allowed": true
+      },
+      {
+       "token": " unknown",
+       "p": 0.001143804276803387,
+       "logit": 20.06529998779297,
+       "allowed": false
+      },
+      {
+       "token": " <",
+       "p": 0.00028729126760649416,
+       "logit": 18.68368148803711,
+       "allowed": false
+      },
+      {
+       "token": " backward",
+       "p": 0.0002678518243809063,
+       "logit": 18.613618850708008,
+       "allowed": true
+      },
+      {
+       "token": " +",
+       "p": 8.790646889541456e-05,
+       "logit": 17.49945831298828,
+       "allowed": false
+      },
+      {
+       "token": "\u524d\u8fdb",
+       "p": 8.527617047632838e-05,
+       "logit": 17.469079971313477,
+       "allowed": false
+      },
+      {
+       "token": " >",
+       "p": 7.126123654498494e-05,
+       "logit": 17.28953742980957,
+       "allowed": false
+      },
+      {
+       "token": ".forward",
+       "p": 6.207246130043781e-05,
+       "logit": 17.151487350463867,
+       "allowed": false
+      },
+      {
+       "token": "_forward",
+       "p": 4.484533879461234e-05,
+       "logit": 16.826404571533203,
+       "allowed": false
+      }
+     ],
+     "logit_max": 26.83411407470703,
+     "logit_min": -14.92282772064209,
+     "logit_median": -2.8482751846313477,
+     "allowed_top": [
+      {
+       "token": " forward",
+       "p": 0.9974906724598255
+      },
+      {
+       "token": " ",
+       "p": 0.002231400351510703
+      },
+      {
+       "token": " backward",
+       "p": 0.00026840656183978173
+      },
+      {
+       "token": " for",
+       "p": 8.267818998926183e-06
+      },
+      {
+       "token": " back",
+       "p": 9.858157751372664e-07
+      },
+      {
+       "token": " f",
+       "p": 2.6286702179194057e-07
+      },
+      {
+       "token": " fo",
+       "p": 2.9317635167209847e-09
+      },
+      {
+       "token": " b",
+       "p": 1.180072252067187e-09
+      },
+      {
+       "token": " bac",
+       "p": 6.66383142327157e-12
+      },
+      {
+       "token": " ba",
+       "p": 6.528418615130391e-12
+      }
+     ],
+     "n_allowed": 10,
+     "favourite_crossed_out": false
+    },
+    {
+     "so_far": "drive: forward",
+     "chosen": " ",
+     "chosen_raw": 0.9392774516736434,
+     "chosen_allowed": 0.973945985660744,
+     "raw_top": [
+      {
+       "token": " ",
+       "p": 0.9392774516736434,
+       "logit": 20.342370986938477,
+       "allowed": true
+      },
+      {
+       "token": " ;",
+       "p": 0.02511568723563467,
+       "logit": 16.720752716064453,
+       "allowed": true
+      },
+      {
+       "token": " [",
+       "p": 0.008645497858528488,
+       "logit": 15.654298782348633,
+       "allowed": false
+      },
+      {
+       "token": " <",
+       "p": 0.008453202335891993,
+       "logit": 15.631805419921875,
+       "allowed": false
+      },
+      {
+       "token": " unknown",
+       "p": 0.005284871715156621,
+       "logit": 15.162108421325684,
+       "allowed": false
+      },
+      {
+       "token": ";",
+       "p": 0.004625805700093829,
+       "logit": 15.028910636901855,
+       "allowed": false
+      },
+      {
+       "token": " [<",
+       "p": 0.0028546963269427965,
+       "logit": 14.546225547790527,
+       "allowed": false
+      },
+      {
+       "token": "<",
+       "p": 0.001680769696931344,
+       "logit": 14.016511917114258,
+       "allowed": false
+      },
+      {
+       "token": " |",
+       "p": 0.0005204205129091028,
+       "logit": 12.844141960144043,
+       "allowed": false
+      },
+      {
+       "token": "[",
+       "p": 0.0003432920299221269,
+       "logit": 12.428086280822754,
+       "allowed": false
+      }
+     ],
+     "logit_max": 20.342370986938477,
+     "logit_min": -13.238119125366211,
+     "logit_median": -2.002995014190674,
+     "allowed_top": [
+      {
+       "token": " ",
+       "p": 0.973945985660744
+      },
+      {
+       "token": " ;",
+       "p": 0.026042701990419314
+      },
+      {
+       "token": "",
+       "p": 1.100298548818236e-05
+      },
+      {
+       "token": "",
+       "p": 3.0882009497703017e-07
+      },
+      {
+       "token": "",
+       "p": 1.3602354593965576e-10
+      },
+      {
+       "token": "",
+       "p": 1.3584927865030206e-10
+      },
+      {
+       "token": "",
+       "p": 1.3571829597454356e-10
+      },
+      {
+       "token": "",
+       "p": 1.3566223155390118e-10
+      }
+     ],
+     "n_allowed": 8,
+     "favourite_crossed_out": false
+    },
+    {
+     "so_far": "drive: forward ",
+     "chosen": "2",
+     "chosen_raw": 0.999760844564858,
+     "chosen_allowed": 0.9998431393424398,
+     "raw_top": [
+      {
+       "token": "2",
+       "p": 0.999760844564858,
+       "logit": 27.207677841186523,
+       "allowed": true
+      },
+      {
+       "token": "1",
+       "p": 7.411375305472177e-05,
+       "logit": 17.698007583618164,
+       "allowed": true
+      },
+      {
+       "token": "0",
+       "p": 5.373313048267092e-05,
+       "logit": 17.376436233520508,
+       "allowed": true
+      },
+      {
+       "token": " ",
+       "p": 5.175987397940853e-05,
+       "logit": 17.339021682739258,
+       "allowed": false
+      },
+      {
+       "token": "5",
+       "p": 1.3190896038732343e-05,
+       "logit": 15.971933364868164,
+       "allowed": true
+      },
+      {
+       "token": " unknown",
+       "p": 7.743789821806299e-06,
+       "logit": 15.439297676086426,
+       "allowed": false
+      },
+      {
+       "token": "3",
+       "p": 6.194624053226101e-06,
+       "logit": 15.21608829498291,
+       "allowed": true
+      },
+      {
+       "token": "\u672a\u77e5",
+       "p": 3.8048044863931317e-06,
+       "logit": 14.728671073913574,
+       "allowed": false
+      },
+      {
+       "token": " [",
+       "p": 3.760742564845067e-06,
+       "logit": 14.717022895812988,
+       "allowed": false
+      },
+      {
+       "token": "4",
+       "p": 3.1913963909356884e-06,
+       "logit": 14.552865028381348,
+       "allowed": true
+      }
+     ],
+     "logit_max": 27.207677841186523,
+     "logit_min": -11.901576042175293,
+     "logit_median": -1.0566811561584473,
+     "allowed_top": [
+      {
+       "token": "2",
+       "p": 0.9998431393424398
+      },
+      {
+       "token": "1",
+       "p": 7.41198536885449e-05
+      },
+      {
+       "token": "0",
+       "p": 5.373755349648056e-05
+      },
+      {
+       "token": "5",
+       "p": 1.3191981840263294e-05
+      },
+      {
+       "token": "3",
+       "p": 6.195133960381832e-06
+      },
+      {
+       "token": "4",
+       "p": 3.1916590890175298e-06
+      },
+      {
+       "token": "9",
+       "p": 2.393275274897943e-06
+      },
+      {
+       "token": "6",
+       "p": 1.8167722701487863e-06
+      },
+      {
+       "token": "8",
+       "p": 1.3302137544038555e-06
+      },
+      {
+       "token": "7",
+       "p": 8.829003854038267e-07
+      }
+     ],
+     "n_allowed": 11,
+     "favourite_crossed_out": false
+    },
+    {
+     "so_far": "drive: forward 2",
+     "chosen": " ft",
+     "chosen_raw": 0.12584124615808148,
+     "chosen_allowed": 0.9683339396049552,
+     "raw_top": [
+      {
+       "token": "",
+       "p": 0.6229964939192356,
+       "logit": 15.955530166625977,
+       "allowed": false
+      },
+      {
+       "token": " feet",
+       "p": 0.14723294333131853,
+       "logit": 14.513005256652832,
+       "allowed": false
+      },
+      {
+       "token": " ft",
+       "p": 0.12584124615808148,
+       "logit": 14.356010437011719,
+       "allowed": true
+      },
+      {
+       "token": " fe",
+       "p": 0.02960669833168996,
+       "logit": 12.908989906311035,
+       "allowed": false
+      },
+      {
+       "token": "-foot",
+       "p": 0.013025723653940335,
+       "logit": 12.087915420532227,
+       "allowed": false
+      },
+      {
+       "token": " inch",
+       "p": 0.00964804444378372,
+       "logit": 11.787744522094727,
+       "allowed": false
+      },
+      {
+       "token": " inches",
+       "p": 0.005654795993111428,
+       "logit": 11.253493309020996,
+       "allowed": false
+      },
+      {
+       "token": "_fe",
+       "p": 0.002878823697601218,
+       "logit": 10.578371047973633,
+       "allowed": false
+      },
+      {
+       "token": " FTC",
+       "p": 0.0018364475958349384,
+       "logit": 10.128822326660156,
+       "allowed": false
+      },
+      {
+       "token": "-fe",
+       "p": 0.0017858494926923886,
+       "logit": 10.100883483886719,
+       "allowed": false
+      }
+     ],
+     "logit_max": 15.955530166625977,
+     "logit_min": -15.509303092956543,
+     "logit_median": -3.0637402534484863,
+     "allowed_top": [
+      {
+       "token": " ft",
+       "p": 0.9683339396049552
+      },
+      {
+       "token": " ",
+       "p": 0.012590875306281103
+      },
+      {
+       "token": " s",
+       "p": 0.008209784595552229
+      },
+      {
+       "token": " in",
+       "p": 0.003722707594089261
+      },
+      {
+       "token": " cm",
+       "p": 0.002803518512038129
+      },
+      {
+       "token": ".",
+       "p": 0.001990042831126702
+      },
+      {
+       "token": "0",
+       "p": 0.0019384859491640232
+      },
+      {
+       "token": " f",
+       "p": 0.0002942862944593954
+      },
+      {
+       "token": " i",
+       "p": 6.990488812265365e-05
+      },
+      {
+       "token": "2",
+       "p": 1.5817892165413606e-05
+      }
+     ],
+     "n_allowed": 19,
+     "favourite_crossed_out": true
+    },
+    {
+     "so_far": "drive: forward 2 ft",
+     "chosen": "",
+     "chosen_raw": 0.9759380387060652,
+     "chosen_allowed": 0.984835458482328,
+     "raw_top": [
+      {
+       "token": "",
+       "p": 0.9759380387060652,
+       "logit": 18.390649795532227,
+       "allowed": true
+      },
+      {
+       "token": " ;",
+       "p": 0.012836123565078282,
+       "logit": 14.059514045715332,
+       "allowed": true
+      },
+      {
+       "token": ";",
+       "p": 0.003791938056239949,
+       "logit": 12.840127944946289,
+       "allowed": false
+      },
+      {
+       "token": " ",
+       "p": 0.0021908914664208437,
+       "logit": 12.291559219360352,
+       "allowed": true
+      },
+      {
+       "token": " (",
+       "p": 0.001881663943704543,
+       "logit": 12.13940715789795,
+       "allowed": false
+      },
+      {
+       "token": " ;\n",
+       "p": 0.0003521556517580979,
+       "logit": 10.463568687438965,
+       "allowed": false
+      },
+      {
+       "token": "\n",
+       "p": 0.00026229502571213105,
+       "logit": 10.168965339660645,
+       "allowed": false
+      },
+      {
+       "token": "\n\n",
+       "p": 0.0002477759908979084,
+       "logit": 10.112020492553711,
+       "allowed": false
+      },
+      {
+       "token": ".",
+       "p": 0.0001795420024222737,
+       "logit": 9.789904594421387,
+       "allowed": false
+      },
+      {
+       "token": ",",
+       "p": 0.00011946829325804028,
+       "logit": 9.382546424865723,
+       "allowed": false
+      }
+     ],
+     "logit_max": 18.390649795532227,
+     "logit_min": -15.035651206970215,
+     "logit_median": -2.925550699234009,
+     "allowed_top": [
+      {
+       "token": "",
+       "p": 0.984835458482328
+      },
+      {
+       "token": " ;",
+       "p": 0.012953147776789409
+      },
+      {
+       "token": " ",
+       "p": 0.002210865358499918
+      },
+      {
+       "token": "",
+       "p": 5.267193258186955e-07
+      },
+      {
+       "token": "",
+       "p": 4.1602659989774725e-10
+      },
+      {
+       "token": "",
+       "p": 4.15779198254329e-10
+      },
+      {
+       "token": "",
+       "p": 4.1576234658327666e-10
+      },
+      {
+       "token": "",
+       "p": 4.1548865216632684e-10
+      }
+     ],
+     "n_allowed": 8,
+     "favourite_crossed_out": false
+    }
+   ],
+   "crossed_out_steps": [
+    6
+   ],
+   "confidence_product_raw": 0.07953843703291376
+  }
+ ]
+}

@@ -1,0 +1,92 @@
+{
+ "message": "drive forward two feet",
+ "model": "Qwen/Qwen2.5-0.5B-Instruct",
+ "tokens": [
+  "drive",
+  " forward",
+  " two",
+  " feet"
+ ],
+ "pairs": [
+  {
+   "from": "two",
+   "to": "drive",
+   "layer": 11,
+   "head": 13,
+   "share_of_message": 0.9999984280387583,
+   "raw_weight": 6.328134816158126e-08,
+   "message_total": 6.328144763756427e-08,
+   "row_over_message": {
+    "drive": 0.9999984280387583,
+    "forward": 1.5587364794013787e-06
+   }
+  },
+  {
+   "from": "feet",
+   "to": "drive",
+   "layer": 11,
+   "head": 13,
+   "share_of_message": 0.9916869021898032,
+   "raw_weight": 3.7114160633677784e-09,
+   "message_total": 3.742528065231454e-09,
+   "row_over_message": {
+    "drive": 0.9916869021898032,
+    "forward": 0.0008866871738660889,
+    "two": 2.7243464662011904e-07
+   }
+  },
+  {
+   "from": "feet",
+   "to": "two",
+   "layer": 16,
+   "head": 4,
+   "share_of_message": 0.9868237208429178,
+   "raw_weight": 0.2458808869123459,
+   "message_total": 0.2491639405488968,
+   "row_over_message": {
+    "drive": 7.3706108606586e-05,
+    "forward": 0.004135784201723701,
+    "two": 0.9868237208429178
+   }
+  },
+  {
+   "from": "forward",
+   "to": "drive",
+   "layer": 2,
+   "head": 7,
+   "share_of_message": 0.9763178182765038,
+   "raw_weight": 0.9118319749832153,
+   "message_total": 0.9339499473571777,
+   "row_over_message": {
+    "drive": 0.9763178182765038
+   }
+  },
+  {
+   "from": "two",
+   "to": "forward",
+   "layer": 8,
+   "head": 7,
+   "share_of_message": 0.9543729937932146,
+   "raw_weight": 0.9242515563964844,
+   "message_total": 0.9684385061264038,
+   "row_over_message": {
+    "drive": 0.035600449835921415,
+    "forward": 0.9543729937932146
+   }
+  },
+  {
+   "from": "feet",
+   "to": "forward",
+   "layer": 21,
+   "head": 2,
+   "share_of_message": 0.800889427385966,
+   "raw_weight": 0.012058600783348083,
+   "message_total": 0.015056511387228966,
+   "row_over_message": {
+    "drive": 0.00515244882786371,
+    "forward": 0.800889427385966,
+    "two": 0.09487800187619001
+   }
+  }
+ ]
+}
