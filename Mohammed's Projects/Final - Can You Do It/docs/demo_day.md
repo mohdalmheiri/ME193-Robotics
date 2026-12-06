@@ -45,6 +45,22 @@ a clear stretch of table or floor.
 9. Pick it up or tilt it → "whoa"; shake it → dizzy
 10. "how are you feeling?" → its mood
 
+## Showing the language model (for the demo and the video)
+
+Everything above is caught by the keyword rules (instant). These are NOT, so the model answers
+on the board: the **thinking face** shows for about 3-4 s first. Checked on the board
+2026-12-06; the model answers the same way every time (it always picks its most likely answer).
+
+| Say | The model | What happens |
+|---|---|---|
+| **"type HELLO"** | `text: HELLO`, confidence 0.80 | acts: scrolls HELLO (about 4 s of thinking, then the text) |
+| **"you look like you need a nap"**, then **"yes"** | `face: sleepy`, 0.49 | asks *"…The closest thing I can do is "face: sleepy". Want me to?"*; "yes" → sleepy face |
+| **"yo put a smiley up"**, then **"yes"** | `face: happy`, 0.37 | asks *"…"face: happy". Want me to?"*; "yes" → happy face |
+
+The "Want me to?" answers show the confidence check: below 0.5 the pet asks instead of acting,
+and below 0.2 it refuses. **Avoid** "light up a grin" (the model scrolls "BRB" at 0.57, acting
+on a wrong answer) and long two-part requests (the model's answers get unreliable).
+
 ## If something goes wrong
 
 | What you see | What to do |

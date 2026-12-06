@@ -1104,3 +1104,46 @@ is still untested.
 `MOTORS_SWAPPED = False`, `LEFT_MOTOR_SIGN = 1`, `RIGHT_MOTOR_SIGN = -1`, `IMU_AXES =
 ('-x', '-y', 'z')`, `CM_PER_S = 26.8`, `MAX_DRIVE_S = 2.4` (`MAX_DRIVE_CM = 50` kept),
 `TURN_SLOW_DEG = 45`, `TURN_SLOW_SPEED = 100`, `TURN_COAST_DEG = 17`, `KP = 4.5`. Tests: 130.
+
+## 2026-12-06: Demo rehearsal on the floor (calibrated robot, power bank)
+
+Controller page served from the laptop (`python -m http.server 8000` in `app/`) and opened on
+the phone. The rehearsal ran from a scratch script, one message at a time with a spoken 3-2-1
+before each move and a pause after it (`tests/demo_rehearsal.py` sends its list without pauses;
+no code was changed). Board times, measured from the laptop through the broker:
+
+| Time | Message | Reply | Seen |
+|---|---|---|---|
+| 2.3 s | do a backflip | refused, with the ability list | "?" face |
+| 0.3 s | what can you do? | "Here's what I can do: …" | |
+| 0.4 s | show me a smile | I am done | smile |
+| 0.3 s | be sad | I am done | sad |
+| 3.6 s | write HELLO on your face | I am done (incl. scrolling) | HELLO |
+| 0.3 s | make a sad face pls | I am done | sad |
+| 0.3 s | how r u feeling?? | "I'm feeling sad." | |
+| 1.2 s | drive forward | Drove forward 20 cm | drove (the first try caught on the start tape and barely moved) |
+| 1.5 s | turn left | Turned left 91° | about 87° |
+| 5.8 s | spin | Whee! I spun around (359°) | full spin, spinning eyes |
+| 1.2 s | drive forward 2 s, "stop" 0.8 s later | stopped early after 0.9 s (about 24 cm) | stopped at about 21 cm |
+| 1.1 s | can u go forwrd a bit | Drove forward 20 cm | drove |
+
+All handled by the keyword rules or the can't-do list (none needed the model). Notes for the
+demo: tape on the floor can stall the robot; the face "hop" after a move is easy to miss
+while watching the wheels.
+
+**Model examples on the board** (phrases the keyword rules don't catch; model time from the pet's
+log, round trip from the laptop): "yo put a smiley up" → `face: happy` 0.37 (3.1 s; asked);
+"can you look a little gloomy" → `face: confused` 0.22 (asked, wrong face); "pout for me" →
+`text: pout` 0.32 (asked, wrong); "light up a grin" → `text: BRB` **0.57 (acted on a wrong
+answer)**; "show everyone you're worn out" → `text: BRB` 0.13 (refused); "give me a big grin" →
+`text: BRB` 0.37 (asked, wrong). Then four phrases the model had answered right and
+confidently in earlier laptop runs: "type HELLO" → `text: HELLO` **0.80, acted** (3.9 s; 7.5 s
+round trip with the scrolling); "you look like you need a nap" → `face: sleepy` 0.49 (asked);
+"mak a sadd face plz" → `face: sad` 0.48 (asked); "act like the room is whirling around you,
+then spell out WOW" → `spin` 0.33 (asked, wrong). Board confidences are lower than the earlier
+laptop runs (e.g. "yo put a smiley up" 0.59 on the laptop in run 5, before the later prompt
+changes). The question flow works: "you look like you need a nap" → asks (5.5 s) → "yes" →
+sleepy face (0.4 s). Demo picks, in docs/demo_day.md: "type HELLO" (acts), "you look like you
+need a nap" + "yes" and "yo put a smiley up" + "yes" (the confidence check). Avoid "light up a
+grin". The "BRB" answers come from copying a prompt example ("let everyone know: BRB"), as seen
+before.
