@@ -24,7 +24,7 @@ USE_SERVER = False         # True: llama.cpp's llama-server program (the fallbac
 THREADS = 4                # measured 2026-12-03: 1 thread 7.1 s a command (ready in ~125 s),
                            # 2 threads 4.5 s (~65 s), 4 threads 3.2 s (~35 s); same answers.
                            # Nothing else needs the CPU during a model call. 2 if it's sluggish.
-WHEELS = False             # True once the motors and the Maker Drive are wired. While False,
+WHEELS = True              # True once the motors and the Maker Drive are wired. While False,
                            # drive/turn/spin reply "I don't have wheels attached" (honest).
 LIGHT_SENSOR = False       # True once the photoresistor is on A0. While False, A0 isn't read:
                            # an unconnected pin "floats" and could read as dark (sleepy face).

@@ -221,6 +221,26 @@ Driving is a **spec change** (your professor asked for it), so run 5 uses **v2**
 - **The sign-magnitude wiring on D10/D12 and D11/D13,** the motor power (board resets?), wheel directions, `IMU_AXES` for the taped sensor, `CM_PER_S`, `KP`, and the turn coasting.
 - **Bridge calls from a second thread** (`IMU_READ_MODE = "thread"`).
 
+### Next steps
+
+- **Turn overshoot** (`TURN_COAST_DEG = 17` covers it for the demo: by eye a 90° turn lands
+  about 95°, a 180° about 185°). Measured on the board (2026-12-05), most of the "coast" is
+  delay, not momentum: the turn loop checks the gyro only about every **90 ms** (a 50 ms
+  pause + a 27.5 ms `get_batch` + the motor command); a gyro reading is **10-25 ms** old when
+  Python sees it; the stop command takes **7 ms** usually but **54 ms** one time in ten; and
+  near the end of a turn the robot still spins at roughly **150-200 °/s** (the slow zone at
+  power 100 barely slows it). That is 70-130 ms from passing the stop point to the brake,
+  about 10-20°, and the delay jitter explains the run-to-run spread (15-28° of "coast" over
+  six turns). Three fixes, in order:
+  1. **Measure exactly:** log the angle and the gyro's turning speed at the moment the stop
+     command goes out, to separate delay from real coasting.
+  2. **Stop ahead of the delay:** stop when *turned + turning speed × `TURN_LATENCY_S`*
+     reaches the stop point (a new setting, about 0.1 s, from step 1), so fast turns stop
+     earlier and slow ones later; `TURN_COAST_DEG` then covers only the real momentum.
+  3. **Check more often near the end:** a shorter pause in the last part of a turn (e.g.
+     20 ms instead of 50), cutting the "between two checks" delay (idle drawing is paused
+     during turns, so the extra Bridge traffic doesn't compete with anything).
+
 ### Credits
 
 - **The first wiring plan for the two wheels** (before the 3D-printed chassis) followed my teammate Luca's two-motor HW4 car ([Lucalo44/ME193-Code](https://github.com/Lucalo44/ME193-Code/tree/main/Door2Door)); details in the lab log (2026-12-02 and 2026-12-03).

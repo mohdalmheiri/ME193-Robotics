@@ -8,6 +8,7 @@ import json
 import os
 import sys
 import unittest
+import unittest.mock
 
 # Let the tests import the pet's code from src/
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
@@ -433,6 +434,8 @@ class TestHardware(unittest.TestCase):
         fake.start -= 0.5                                    # pretend 0.5 s passed
         self.assertEqual(len(fake.read_batch()), 50)          # 100 readings per second
 
+    # the recordings come from the old flat mount: test the parsing, not today's IMU_AXES
+    @unittest.mock.patch.object(settings, "IMU_AXES", ("x", "y", "z"))
     def test_real_imu_parses_hw6_batches(self):
         class FakeBridge:
             @staticmethod
@@ -605,6 +608,9 @@ class TestMotorLoop(unittest.TestCase):
                                clock=clock, sleep=clock.sleep, log=lambda *a: None)
         return clock, sim, driver
 
+    # The simulated robot has none of the real board's 70-130 ms of delay (the real
+    # TURN_COAST_DEG covers it), so the turn logic is tested with the sim's own small coast
+    @unittest.mock.patch.object(settings, "TURN_COAST_DEG", 5.0)
     def test_turn_stops_at_the_angle(self):
         _, sim, driver = self.make()
         turned, reason = driver.turn(90)
@@ -856,6 +862,8 @@ class TestRealImuDropsBadData(unittest.TestCase):
         self.assertEqual(real.read_batch(), [])
         self.assertEqual(real.dropped_batches, 1)
 
+    # the recordings come from the old flat mount: test the parsing, not today's IMU_AXES
+    @unittest.mock.patch.object(settings, "IMU_AXES", ("x", "y", "z"))
     def test_impossible_reading_is_dropped(self):
         good = [1, 0.1, 0.0, 1.1, -3.0, 2.0, 0.0]
         bad = [2, 0.1, 0.0, 1.1, 7119.0, 2.0, 0.0]                         # 7119 deg/s: impossible
@@ -1148,3 +1156,62 @@ class TestStatusForController(unittest.TestCase):
         self.assertEqual(len(status["frame"]), 104)
         self.assertIn("pitch", status)
         self.assertIn("roll", status)
+
+
+class TestMotorSwap(unittest.TestCase):
+    def test_directions_from_answers(self):
+        f = calibrate.directions_from_answers
+        self.assertEqual(f("left", True, "right", True), (1, 1, False))
+        self.assertEqual(f("right", True, "left", False), (-1, 1, True))   # swapped, left backwards
+        with self.assertRaises(ValueError):
+            f("left", True, "left", True)                                   # both moved the same wheel
+        self.assertEqual(calibrate.channel_powers(120, -120, True), (-120, 120))
+
+    def test_swapped_motors_trade_channels(self):
+        from unittest import mock
+        sent = []
+        motors = type("M", (), {"set": lambda self, a, b: sent.append((a, b)), "stop": lambda self: None})()
+        d = motion.Driver(motors, lambda: None, None, lambda: None)
+        with mock.patch.object(settings, "MOTORS_SWAPPED", True), \
+             mock.patch.object(settings, "LEFT_MOTOR_SIGN", -1), mock.patch.object(settings, "RIGHT_MOTOR_SIGN", 1):
+            d._set(100, 50)                       # left wheel 100 (flipped), right wheel 50
+        self.assertEqual(sent, [(50, -100)])      # M1 = right wheel, M2 = left wheel
+
+
+class TestCalibrationKeepsTheSimulatorRight(unittest.TestCase):
+    @unittest.mock.patch.object(settings, "TURN_COAST_DEG", 5.0)     # see TestMotorLoop
+    def test_turn_and_drive_work_for_any_wiring(self):
+        """The simulated robot is wired the way calibration found the real one, so the
+        motor loop tests pass whatever the signs and the swap are."""
+        for left, right, swapped in [(1, -1, False), (-1, 1, True), (-1, -1, True)]:
+            with unittest.mock.patch.object(settings, "LEFT_MOTOR_SIGN", left), \
+                 unittest.mock.patch.object(settings, "RIGHT_MOTOR_SIGN", right), \
+                 unittest.mock.patch.object(settings, "MOTORS_SWAPPED", swapped):
+                loop = TestMotorLoop("test_turn_stops_at_the_angle")
+                loop.test_turn_stops_at_the_angle()
+                loop = TestMotorLoop("test_p_controller_keeps_it_straight")
+                loop.test_p_controller_keeps_it_straight()
+
+    def test_settings_writer_never_takes_the_next_lines_comment(self):
+        text = 'IMU_AXES = ("x", "y", "z")\n# Where the readings are fetched:\nX = 1\n'
+        new, old, line = calibrate.replace_setting(text, "IMU_AXES", "('-x', '-y', 'z')")
+        self.assertEqual(old, 'IMU_AXES = ("x", "y", "z")')
+        self.assertEqual(new, "IMU_AXES = ('-x', '-y', 'z')\n# Where the readings are fetched:\nX = 1\n")
+
+
+class TestTurnSlowsDown(unittest.TestCase):
+    def test_last_degrees_use_the_slow_power(self):
+        loop = TestMotorLoop("test_turn_stops_at_the_angle")
+        _, sim, driver = loop.make()
+        motors = driver.motors
+        powers = []
+        real_set = motors.set
+        def record(a, b):
+            powers.append(max(abs(a), abs(b)))
+            real_set(a, b)
+        motors.set = record
+        turned, reason = driver.turn(90)
+        self.assertIsNone(reason)
+        moving = [p for p in powers if p]
+        self.assertEqual(moving[0], settings.TURN_SPEED)            # starts at full turning power
+        self.assertEqual(moving[-1], settings.TURN_SLOW_SPEED)      # ends slow

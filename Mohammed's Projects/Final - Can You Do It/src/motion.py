@@ -51,10 +51,17 @@ class Driver:
         self.log = log
 
     def _set(self, left, right):
-        """Send wheel powers, flipped by the direction settings and kept within -255..255."""
+        """Send wheel powers, flipped by the direction settings and kept within -255..255.
+
+        left/right are the real wheels. The sketch's motors(a, b) drives the Maker
+        Drive's M1 with a and M2 with b; with MOTORS_SWAPPED the left wheel is on
+        M2, so the two powers trade places on the way out."""
         left = max(-255, min(255, left * settings.LEFT_MOTOR_SIGN))
         right = max(-255, min(255, right * settings.RIGHT_MOTOR_SIGN))
-        self.motors.set(round(left), round(right))
+        if settings.MOTORS_SWAPPED:
+            self.motors.set(round(right), round(left))      # M1 = right wheel, M2 = left wheel
+        else:
+            self.motors.set(round(left), round(right))
         return left, right
 
     def _turned(self):
@@ -117,8 +124,11 @@ class Driver:
                 reason = self.should_stop()
                 if reason:
                     break
+                # Near the stop point, slow down: a fast robot keeps turning (coasts)
+                # after the motors stop, and more degrees pass between gyro checks
+                power = settings.TURN_SLOW_SPEED if goal - turned < settings.TURN_SLOW_DEG else settings.TURN_SPEED
                 # left turn: left wheel backwards, right wheel forwards
-                left, right = self._set(-sign * settings.TURN_SPEED, sign * settings.TURN_SPEED)
+                left, right = self._set(-sign * power, sign * power)
                 if self.clock() >= next_report:
                     self._progress(f"turn: L={left:.0f} R={right:.0f}, turned {turned:.0f}° of {abs(degrees):.0f}°")
                     next_report += 0.5

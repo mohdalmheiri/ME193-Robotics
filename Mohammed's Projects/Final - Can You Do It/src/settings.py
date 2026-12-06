@@ -95,7 +95,7 @@ IMU_POLL_SECONDS = 0.1      # new readings are fetched this often (like MT2)
 # Example: sensor's -y points forward, x points left, z up -> ("-y", "x", "z").
 # With this frame, a left turn makes yaw positive, so YAW_SIGN stays 1.
 # CALIBRATE each session (docs/board_day.md): flat, on its nose, on its side.
-IMU_AXES = ("x", "y", "z")
+IMU_AXES = ('-x', '-y', 'z')
 # Where the readings are fetched:
 #   "step"    inside Pet.step(), on the main thread, between messages. This is how
 #             HW6 used the Bridge (Bridge.call only from the main loop). While a
@@ -160,18 +160,20 @@ SERVER_START_TIMEOUT_S = 180   # loading a model on the board can take a while
 # Safety caps: every move is limited, whatever was asked. A bigger request
 # drives the cap, and the reply says so.
 MAX_DRIVE_CM = 50           # longest drive (pick tomorrow: ~100 on the floor, less on a desk)
-MAX_DRIVE_S = 3.0           # and never longer than this, whatever the distance
+MAX_DRIVE_S = 2.4           # and never longer than this, whatever the distance
                             # (with CM_PER_S = 20, 3 s is 60 cm: raise both together)
 MAX_TURN_DEG = 360          # largest turn (also what "spin" turns)
 MAX_TURN_S = 6.0            # a turn gives up after this long (e.g. the gyro isn't working)
 DEFAULT_DRIVE_CM = 20       # "drive forward" with no distance
 DEFAULT_TURN_DEG = 90       # "turn left" with no angle
 
-CM_PER_S = 20.0             # CALIBRATE: how far the pet drives in 1 s at DRIVE_SPEED
+CM_PER_S = 26.8             # CALIBRATE: how far the pet drives in 1 s at DRIVE_SPEED
 DRIVE_SPEED = 150           # motor power for driving, 0-255 (MT2's latch used 150)
 TURN_SPEED = 130            # motor power for turning in place
-KP = 3.0                    # CALIBRATE: driving straight, motor power added/taken per degree off course
-TURN_COAST_DEG = 5.0        # CALIBRATE: stop turning this many degrees early (it coasts)
+TURN_SLOW_DEG = 45.0        # the last this many degrees before the stop point: at TURN_SLOW_SPEED
+TURN_SLOW_SPEED = 100       # slower = less coasting; 90 still turned on the floor but hummed near a stall
+KP = 4.5                    # CALIBRATE: driving straight, motor power added/taken per degree off course
+TURN_COAST_DEG = 17.0       # CALIBRATE: stop turning this many degrees early (it coasts)
 MOTOR_TICK_S = 0.05         # the motor loop: read the gyro, adjust, refresh the motors (20 Hz)
 # The sketch stops the motors by itself if no motor command arrives for 300 ms
 # (WATCHDOG_MS in board_app/sketch/sketch.ino), so MOTOR_TICK_S must stay well below that.
@@ -179,7 +181,9 @@ MOTOR_TICK_S = 0.05         # the motor loop: read the gyro, adjust, refresh the
 # Directions. CALIBRATE: flip a sign if that wheel runs backwards, or if a left
 # turn makes yaw go negative.
 LEFT_MOTOR_SIGN = 1
-RIGHT_MOTOR_SIGN = 1
+RIGHT_MOTOR_SIGN = -1
+MOTORS_SWAPPED = False      # CALIBRATE: True if the LEFT motor is on the Maker Drive's M2 and the
+                            # right one on M1 (instead of rewiring); the signs are per real wheel
 YAW_SIGN = 1                # +1: turning left counts as positive degrees
 
 WIGGLE_DEG = 20             # "wiggle": turn this far left, then right (keyword rules)

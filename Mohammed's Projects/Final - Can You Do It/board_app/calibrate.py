@@ -1,6 +1,7 @@
 """Guided calibration after the chassis is assembled (laptop side, run it yourself).
 
-    python board_app/calibrate.py directions   wheel directions -> LEFT/RIGHT_MOTOR_SIGN
+    python board_app/calibrate.py directions   which wheel is on M1/M2 and which way it turns
+                                               -> MOTORS_SWAPPED, LEFT/RIGHT_MOTOR_SIGN
     python board_app/calibrate.py axes         sensor on the deck -> IMU_AXES
     python board_app/calibrate.py distance     3 timed drives + a ruler -> CM_PER_S
     python board_app/calibrate.py turns        90 and 180 on the floor -> TURN_COAST_DEG, KP
@@ -74,6 +75,25 @@ def solve_axes(flat, nose_down, right_side_down):
     return axes
 
 
+def directions_from_answers(m1_wheel, m1_forward, m2_wheel, m2_forward):
+    """(LEFT_MOTOR_SIGN, RIGHT_MOTOR_SIGN, MOTORS_SWAPPED) from what each channel did.
+
+    m1_wheel/m2_wheel: "left" or "right", the wheel that moved when only M1 (or M2)
+    got +120. m1_forward/m2_forward: True if that wheel turned the robot's forward way.
+    """
+    if {m1_wheel, m2_wheel} != {"left", "right"}:
+        raise ValueError(f"M1 moved the {m1_wheel} wheel and M2 the {m2_wheel} one: "
+                         "each channel must move a different wheel")
+    swapped = m1_wheel == "right"
+    sign = {m1_wheel: 1 if m1_forward else -1, m2_wheel: 1 if m2_forward else -1}
+    return sign["left"], sign["right"], swapped
+
+
+def channel_powers(left, right, swapped):
+    """(M1, M2) powers for real-wheel powers, as motion._set sends them."""
+    return (right, left) if swapped else (left, right)
+
+
 def cm_per_s(distances_cm, seconds):
     """Average distance / drive time, rounded to 0.1 cm/s."""
     return round(statistics.mean(distances_cm) / seconds, 1)
@@ -103,7 +123,9 @@ def new_kp(old_kp, answer):
 def replace_setting(text, name, value):
     """settings.py text with `NAME = ...` set to `value` (a Python literal as text),
     keeping the line's comment. Returns (new text, old line, new line)."""
-    pattern = re.compile(rf"^({re.escape(name)}\s*=\s*)(.+?)(\s+#.*)?$", re.MULTILINE)
+    # [ \t] (not \s): spaces within the line only, so the comment of the NEXT line
+    # can never be taken for this one's
+    pattern = re.compile(rf"^({re.escape(name)}[ \t]*=[ \t]*)(.+?)([ \t]+#.*)?$", re.MULTILINE)
     matches = list(pattern.finditer(text))
     if len(matches) != 1:
         raise ValueError(f"expected one line '{name} = ...' in settings.py, found {len(matches)}")
@@ -186,7 +208,7 @@ class PetLink:
 
 def read_setting(name):
     with open(SETTINGS) as f:
-        m = re.search(rf"^{re.escape(name)}\s*=\s*(.+?)(\s+#.*)?$", f.read(), re.MULTILINE)
+        m = re.search(rf"^{re.escape(name)}[ \t]*=[ \t]*(.+?)([ \t]+#.*)?$", f.read(), re.MULTILINE)
     return eval(m.group(1), {})                       # our own settings file: plain literals
 
 
@@ -223,23 +245,32 @@ def step_directions():
     check_wheels_on()
     say("Wheel directions. Put the robot on a box so both wheels are in the air.")
     input("Press Enter when the wheels are off the ground.")
-    signs = {}
-    for name, left, right in (("left", 120, 0), ("right", 0, 120)):
-        say(f"Watch the {name} wheel. In 3. 2. 1.")
-        board(f"wheel {left} {right} 2")
-        answer = ask(f"Would the {name} wheel have rolled the robot FORWARD?", ["y", "n", "again"])
-        while answer == "again":
-            say(f"{name} wheel again. 3. 2. 1.")
-            board(f"wheel {left} {right} 2")
-            answer = ask(f"Would the {name} wheel have rolled the robot FORWARD?", ["y", "n", "again"])
-        signs[name] = 1 if answer == "y" else -1
-    say("Both wheels with these directions. In 3. 2. 1.")
-    board(f"wheel {120 * signs['left']} {120 * signs['right']} 2")
+    seen = {}
+    for channel, m1, m2 in (("M1", 120, 0), ("M2", 0, 120)):
+        while True:
+            say(f"Channel {channel}. Watch which wheel moves. In 3. 2. 1.")
+            board(f"wheel {m1} {m2} 2")
+            wheel = ask("Which wheel moved?", ["left", "right", "again"])
+            if wheel == "again":
+                continue
+            forward = ask(f"Would the {wheel} wheel have rolled the robot FORWARD?", ["y", "n"]) == "y"
+            seen[channel] = (wheel, forward)
+            break
+    try:
+        left, right, swapped = directions_from_answers(*seen["M1"], *seen["M2"])
+    except ValueError as e:
+        print(f"{e}\nRun this step again.")
+        return
+    say("Both wheels with these settings. In 3. 2. 1.")
+    m1, m2 = channel_powers(120 * left, 120 * right, swapped)
+    board(f"wheel {m1} {m2} 2")
     if ask("Did both wheels turn the 'forward' way?", ["y", "n"]) != "y":
         print("Directions don't agree: run this step again.")
         return
-    print(f"\nLab log: LEFT_MOTOR_SIGN = {signs['left']}, RIGHT_MOTOR_SIGN = {signs['right']}")
-    save_settings({"LEFT_MOTOR_SIGN": str(signs["left"]), "RIGHT_MOTOR_SIGN": str(signs["right"])})
+    print(f"\nLab log: M1 -> {seen['M1']}, M2 -> {seen['M2']} -> MOTORS_SWAPPED = {swapped}, "
+          f"LEFT_MOTOR_SIGN = {left}, RIGHT_MOTOR_SIGN = {right}")
+    save_settings({"MOTORS_SWAPPED": str(swapped), "LEFT_MOTOR_SIGN": str(left),
+                   "RIGHT_MOTOR_SIGN": str(right)})
 
 
 def step_axes():

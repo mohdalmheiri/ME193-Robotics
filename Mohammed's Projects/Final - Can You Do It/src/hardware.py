@@ -292,13 +292,21 @@ class SimRobot:
 
 
 class FakeMotors:
-    """The laptop's wheels: drive the SimRobot and say what's happening."""
+    """The laptop's wheels: drive the SimRobot and say what's happening.
+
+    set(a, b) gets the Maker Drive's channel powers (M1, M2), like the real
+    sketch. The simulated robot is wired the way calibration found the real one
+    (MOTORS_SWAPPED, LEFT/RIGHT_MOTOR_SIGN), so the settings cancel out here
+    exactly as they do on the real robot, whatever was calibrated.
+    """
 
     def __init__(self, sim):
         self.sim = sim
 
-    def set(self, left, right):
-        self.sim.set(int(left), int(right))
+    def set(self, m1, m2):
+        left, right = (m2, m1) if settings.MOTORS_SWAPPED else (m1, m2)   # which wheel is on which channel
+        # the wiring flips a wheel exactly when its sign is -1 (the signs are +1/-1)
+        self.sim.set(int(left * settings.LEFT_MOTOR_SIGN), int(right * settings.RIGHT_MOTOR_SIGN))
 
     def stop(self):
         self.sim.set(0, 0)

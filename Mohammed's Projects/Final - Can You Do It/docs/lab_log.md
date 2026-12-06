@@ -1019,3 +1019,88 @@ runs after `Bridge.begin()`, so it couldn't have helped; it stays (harmless). It
 before tonight's sketch changes (00:47), so it doesn't look caused by them. About 3 in 17
 deploys; the fix so far is a power cycle. Next time: note what the matrix shows (blank, frozen,
 or a face) before unplugging.
+
+## 2026-12-05: Chassis assembled, guided calibration
+
+The pet is fully assembled (shell screwed on, power bank through the USB-C slot). The
+MPU-6050 now sits flat in a seat on the rear motor strap, pins forward. Run step by step with
+`board_app/calibrate.py`'s functions from the chat (spoken 3-2-1 for every move; each setting
+shown as old/new and saved only after Mohammed's "yes"). Before step 1: the board ran the
+latest build (18 files identical to a fresh build of the repo; `main.py` differed only in
+`WHEELS`); `WHEELS = True` set in the repo too, since the motors are wired for good.
+
+**Step 1, wheel directions (wheels lifted).** New setting `MOTORS_SWAPPED` (the left motor on
+M2 instead of rewiring; `motion._set` trades the two channels; the simulated motors model the
+same wiring, so the laptop simulator stays right for any calibration) and the directions step
+now asks which wheel moved on each channel. Result: M1 → left wheel, forward; M2 → right
+wheel, backwards. So **not swapped**: `MOTORS_SWAPPED = False`, `LEFT_MOTOR_SIGN = 1`,
+**`RIGHT_MOTOR_SIGN = -1`**. Confirmed with both channels together, then through the pet:
+"drive: forward 2 s" turned both wheels forward.
+
+**Step 2, `IMU_AXES` (three poses, 3 s each).** Flat: accel [−0.005, −0.011, 1.112] g →
+up = sensor +z. On its nose: [1.015, −0.073, 0.131] → forward = sensor −x. On its right side:
+[0.014, −0.997, 0.129] → left = sensor −y. **`IMU_AXES = ('-x', '-y', 'z')`**: the sensor is
+turned 180° about the vertical (passes the rotation check). After the redeploy: flat → pitch
+−1°, roll 0°; turned 90° left by hand → "turned 90°". Two fixes on the way: the settings
+writer's pattern let `\s` cross a line break and took the next line's comment for this one's
+(the file came out intact; now `[ \t]` only, with a test), and two RealIMU parsing tests
+pinned to the old mount (they test parsing, not the mounting).
+
+**Step 3, distance (hard floor; the demo is on a desk, so one desk run later is worth it).**
+"drive: forward 2 s" three times: 51, 55, 55 cm (iPhone Measure app, ±2 cm), each curving a
+little left → **`CM_PER_S = 26.8`** (was a guess of 20, so "20 cm" used to be about 27 cm),
+`MAX_DRIVE_CM = 50` kept (desk demo) → **`MAX_DRIVE_S = 2.4`**. Check: "drive forward 30 cm"
+→ about 29 cm.
+
+**Step 4, turns.** First "turn: left 90" (TURN_SPEED 130, TURN_COAST_DEG 5): gyro 114°, about
+120° by eye: 29° past the stop point. Changes: **slow down near the end** (`TURN_SLOW_DEG`,
+`TURN_SLOW_SPEED`; a 1 s floor test at power 90 turned about 50° but hummed near a stall, so
+**100**), with a unit test that a turn starts at 130 and ends at 100. With a 25° slow zone:
+90 → 95°, 180 → 196° (coasts 10° and 21°); widened to **45°**: 104°/199°, then four repeats
+113°, 100°, 197°, 190°: 15-28° past the stop point, about 20° on average, little dependence on
+the turn size. By eye the 90s landed about 100°, the 180s about 190°. **The delay
+measurement** (Mohammed's idea: is part of the "coast" just old gyro readings?): `get_batch`
+27.5 ms median (max 32), `motors` 6.7 ms median but 54 ms at the 90th percentile, about 5.5
+readings per batch at 20 Hz, so the loop checks about every 90 ms, a reading is 10-25 ms old
+when Python sees it, and the robot still spins at roughly 150-200 °/s near the end (from the
+turn's progress log). That is 70-130 ms from passing the stop point to the brake, about
+10-20°: most of the overshoot is delay, and its jitter explains the spread. Fixes written up
+in the README's "Next steps" (measure; stop ahead by speed × latency; check more often near
+the end), not done now. For the demo: **`TURN_COAST_DEG = 17`**: gyro 101° and 183°, by eye
+about 95° and 185°: good enough. Two simulator tests pinned to the sim's own coast (5°): the
+simulated robot has none of the board's delay.
+
+The startup failure hit once more (fourth time, after the deploy for the slow-down): the
+matrix was **blank** with the green power LED on; unplugging fixed it. Blank fits a
+microcontroller that isn't running (it drives the matrix), or one stuck early in `setup()`.
+
+**Step 4 (continued), driving straight (`KP`).** The drive log's heading errors with KP 3.0
+(three runs): the robot drifted 5-6° left in the first second before the correction caught up
+(e.g. 0 → +1.1 → +6.1 → +6.2 → +2.8°), so it ended about straight but shifted left: the left
+curve. **`KP = 4.5`** (×1.5): 0 → −3.0 → −1.6 → +3.5° (one swing each way: near where wiggling
+would start, so no higher), then 0 → +4.2 → +2.9 → +2.8° (a small steady lean, which a P
+controller can shrink but not remove). By eye: "pretty straight, slightly shifted left".
+The new drive cap showed up as designed: "drive: forward 2 s" → "I only drive up to 50 cm or
+2.4 s at a time, so I drove forward 1.9 s (about 50 cm)".
+
+**Step 5, power bank test with the wheels on the floor.** Each move after a spoken 3-2-1, with
+the board's uptime and the sketch's reading number before and after, and Mohammed watching the
+face:
+
+| Move | uptime (s) | reading number | reset? | face |
+|---|---|---|---|---|
+| drive forward (capped 1.9 s) | 1,457 → 1,470 | 43,085 → 44,280 | no | normal |
+| drive backward (capped 1.9 s) | 1,495 → 1,506 | 46,774 → 47,918 | no | normal |
+| turn left 180 (gyro 180°) | 1,521 → 1,533 | 49,357 → 50,540 | no | normal |
+| spin (347°: stops 17° early like every turn) | 1,548 → 1,566 | 52,004 → 53,721 | no | normal, then dizzy |
+| push into a towel on a wall, 180 for 1 s (twice) | 1,650 → 1,662, 1,690 → 1,703 | 61,954 → 63,193, 65,935 → 67,216 | no | normal |
+
+The wall push: Mohammed didn't hold the robot (the shell has a small crack); it sat nose-first
+against a towel on the wall. The robot didn't move but the wheels kept turning (slipping on the
+floor), so the motors worked hard without a full stall; a true stall (wheels that can't turn)
+is still untested.
+
+**Calibration summary (all saved in `src/settings.py`, on the board):** `WHEELS = True` (repo),
+`MOTORS_SWAPPED = False`, `LEFT_MOTOR_SIGN = 1`, `RIGHT_MOTOR_SIGN = -1`, `IMU_AXES =
+('-x', '-y', 'z')`, `CM_PER_S = 26.8`, `MAX_DRIVE_S = 2.4` (`MAX_DRIVE_CM = 50` kept),
+`TURN_SLOW_DEG = 45`, `TURN_SLOW_SPEED = 100`, `TURN_COAST_DEG = 17`, `KP = 4.5`. Tests: 130.
