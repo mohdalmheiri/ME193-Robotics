@@ -1147,3 +1147,23 @@ sleepy face (0.4 s). Demo picks, in docs/demo_day.md: "type HELLO" (acts), "you 
 need a nap" + "yes" and "yo put a smiley up" + "yes" (the confidence check). Avoid "light up a
 grin". The "BRB" answers come from copying a prompt example ("let everyone know: BRB"), as seen
 before.
+
+**Last improvement round before the code freeze (no deploy).** New dev rows from tonight's
+failed board phrasings (gloomy, pout, two grins → sad/happy; a roller-coaster dizzy + text row
+instead of the "whirling … WOW" phrase, which is a hard-set test row). Three prompt variants for
+the copied "BRB" example, judged on the four dev sets:
+
+| model / demo mode | dev (23) | imu_dev (6) | drive_dev (10) | prof_dev (15) | right → wrong |
+|---|---|---|---|---|---|
+| before | 11 / 16 | 1 / 5 | 4 / 9 | 4 / 13 | |
+| A: "post the word LUNCH" | 12 / 17 | 0 / 5 | 3 / 8 | 4 / 13 | 3 |
+| B: A + rainy-day sad + jackpot happy | 12 / 17 | 1 / 5 | 3 / 8 | 5 / 13 | 2 |
+| C: "stick NOODLE up there" | 12 / 17 | 1 / 5 | 3 / 8 | 4 / 13 | 1 (do a full circle) |
+
+None kept (Mohammed's decision): when unsure, the model copies whatever text example the prompt
+has (BRB, then LUNCH, then NOODLE), so swapping only moves the problem. The prompt is unchanged;
+the new dev rows stay as a record of the misses (the roller-coaster row also hits the "off" →
+clear keyword trap). No keyword synonyms: every face already has 3. Confidence on the board vs
+the laptop: the same with the current code (0.37 vs 0.39 for "yo put a smiley up"); the drop
+from run 5's 0.59 came with the 2026-12-03 prompt/grammar changes; the prompt cache is not
+order-dependent. Details: docs/dev/README.md. **The code is frozen until the demo.**

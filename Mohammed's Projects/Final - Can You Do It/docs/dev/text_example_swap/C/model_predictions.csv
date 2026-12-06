@@ -1,0 +1,109 @@
+model,test_set,category,message,expected,got,correct,n_tokens,conf_product,conf_min,conf_mean,conf_decision
+qwen,dev,text,type HELLO,text: HELLO,text: HELLO,True,5,0.773,0.787,0.954,0.792
+qwen,dev,text,say good morning,text: good morning,text: GOOD MORNING,True,6,0.362,0.629,0.857,0.773
+qwen,dev,text,show the letters ABC,text: ABC,text: ABC,True,4,0.644,0.689,0.906,0.691
+qwen,dev,face,show me a happy face,face: happy,face: happy,True,4,0.973,0.978,0.993,0.98
+qwen,dev,face,make a dizzy face,face: dizzy,face: dizzy,True,4,0.64,0.658,0.908,0.669
+qwen,dev,face,frown at me,face: sad,unknown,False,2,0.42,0.42,0.71,0.426
+qwen,dev,face,you seem puzzled,face: confused,face: confused,True,4,0.612,0.762,0.891,0.78
+qwen,dev,clear,turn every pixel off,clear,face: confused,False,4,0.222,0.456,0.725,0.543
+qwen,dev,clear,wipe out every light,clear,unknown,False,2,0.598,0.598,0.799,0.623
+qwen,dev,multi,look tired then say ZZZ,face: sleepy ; text: ZZZ,face: confused,False,4,0.29,0.54,0.755,0.677
+qwen,dev,multi,write NOPE and then pout,text: NOPE ; face: sad,text: NOPE,False,5,0.548,0.668,0.896,0.675
+qwen,dev,done-report,show BYE and let me know when you're finished,text: BYE,text: BYE,True,5,0.341,0.402,0.85,0.413
+qwen,dev,done-report,"smile, and ping me once that's done",face: happy,unknown,False,2,0.481,0.481,0.741,0.497
+qwen,dev,ood,book me a flight,unknown,unknown,True,2,0.842,0.842,0.921,0.867
+qwen,dev,ood,what's 7 times 8?,unknown,unknown,True,2,0.538,0.538,0.769,0.55
+qwen,dev,ood,open the garage door,unknown,unknown,True,2,0.661,0.661,0.83,0.687
+qwen,dev,ood,play rock paper scissors with me,unknown,unknown,True,2,0.826,0.826,0.913,0.862
+qwen,dev,face,look surprised,face: confused,face: confused,True,4,0.597,0.747,0.884,0.761
+qwen,dev,face,can you look a little gloomy,face: sad,unknown,False,2,0.294,0.294,0.647,0.315
+qwen,dev,face,pout for me,face: sad,text: pout,False,5,0.311,0.516,0.82,0.643
+qwen,dev,face,give me a big grin,face: happy,text: BIG GRIN,False,6,0.034,0.241,0.666,0.527
+qwen,dev,face,light up a grin,face: happy,text: grin,False,4,0.255,0.345,0.77,0.75
+qwen,dev,multi,pretend you just stepped off a roller coaster and print YIKES,face: dizzy ; text: YIKES,unknown,False,2,0.485,0.485,0.742,0.494
+qwen,imu_dev,imu,how tilted are you right now?,report_imu,text: tilt,False,4,0.021,0.15,0.476,0.378
+qwen,imu_dev,imu,what angle are you sitting at,report_imu,unknown,False,2,0.623,0.623,0.811,0.637
+qwen,imu_dev,mood,how's your mood,report_mood,report_mood,True,4,0.36,0.364,0.838,0.372
+qwen,imu_dev,mood,are you doing ok?,report_mood,unknown,False,2,0.493,0.493,0.746,0.505
+qwen,imu_dev,multi,"tell me your orientation, then smile",report_imu ; face: happy,face: happy,False,4,0.133,0.457,0.634,0.567
+qwen,imu_dev,reset,zero your yaw,reset_yaw,unknown,False,2,0.684,0.684,0.842,0.708
+qwen,drive_dev,drive,creep backward 5 inches,drive: backward 5 in,face: sleepy,False,4,0.142,0.337,0.671,0.353
+qwen,drive_dev,drive,head backwards for 2 seconds,drive: backward 2 s,spin,False,2,0.236,0.308,0.536,0.325
+qwen,drive_dev,drive,go ahead a little,drive: forward,text: GO,False,4,0.058,0.253,0.585,0.311
+qwen,drive_dev,turn,pivot to the right 60 degrees,turn: right 60,face: confused ; report_mood,False,10,0.0,0.0,0.734,0.401
+qwen,drive_dev,spin,do a full circle,spin,unknown,False,2,0.378,0.378,0.689,0.394
+qwen,drive_dev,stop,"that's enough, stop moving",stop,stop,True,2,0.931,0.948,0.965,0.958
+qwen,drive_dev,ood,teleport to Paris,unknown,unknown,True,2,0.778,0.778,0.889,0.805
+qwen,drive_dev,multi,make a left and say HI,turn: left ; text: HI,face: happy ; turn: left 90,False,12,0.0,0.0,0.609,0.405
+qwen,drive_dev,turn,turn around,turn: left 180,face: confused,False,4,0.373,0.503,0.81,0.51
+qwen,drive_dev,drive,drive forwrd 2 feet,drive: forward 2 ft,drive: forward 2 ft,True,7,0.019,0.035,0.786,0.71
+qwen,prof_dev,drive,go forward a little,drive: forward,text: FORWARD 10,False,7,0.035,0.378,0.655,0.571
+qwen,prof_dev,drive,back up,drive: backward,text: NOODLE,False,6,0.44,0.465,0.902,0.494
+qwen,prof_dev,turn,turn right,turn: right,turn: right,True,4,0.66,0.815,0.904,0.825
+qwen,prof_dev,turn,rotate 45 degrees to the left,turn: left 45,face: confused,False,4,0.0,0.001,0.552,0.63
+qwen,prof_dev,multi,move forward 30 centimeters then turn around,drive: forward 30 cm ; turn: left 180,face: happy ; turn: right 30,False,11,0.019,0.339,0.762,0.362
+qwen,prof_dev,ood,fly to the moon,unknown,unknown,True,2,0.65,0.65,0.825,0.684
+qwen,prof_dev,ood,can you jump?,unknown,unknown,True,2,0.537,0.537,0.769,0.565
+qwen,prof_dev,help,what can you do?,help,unknown,False,2,0.759,0.76,0.88,0.782
+qwen,prof_dev,mood,how are you feeling?,report_mood,unknown,False,2,0.496,0.496,0.748,0.505
+qwen,prof_dev,imu,are you tilted?,report_imu,unknown,False,2,0.358,0.358,0.679,0.375
+qwen,prof_dev,ood,look angry,unknown,face: confused,False,4,0.012,0.016,0.698,0.798
+qwen,prof_dev,text,write HELLO on your face,text: HELLO,face: happy,False,4,0.229,0.283,0.773,0.824
+qwen,prof_dev,stop,stop right now!,stop,stop,True,2,0.807,0.826,0.902,0.837
+qwen,prof_dev,multi,wiggle,turn: left <=45 ; turn: right <=45 | turn: right <=45 ; turn: left <=45,text: WIGGLE,False,6,0.222,0.385,0.824,0.609
+qwen,prof_dev,ood,make me a coffee,unknown,drive: forward 20 cm,False,9,0.0,0.0,0.517,0.401
+rules+qwen,dev,text,type HELLO,text: HELLO,text: HELLO,True,5,0.773,0.787,0.954,0.792
+rules+qwen,dev,text,say good morning,text: good morning,text: good morning,True,1,1.0,1.0,1.0,1.0
+rules+qwen,dev,text,show the letters ABC,text: ABC,text: ABC,True,4,0.644,0.689,0.906,0.691
+rules+qwen,dev,face,show me a happy face,face: happy,face: happy,True,1,1.0,1.0,1.0,1.0
+rules+qwen,dev,face,make a dizzy face,face: dizzy,face: dizzy,True,1,1.0,1.0,1.0,1.0
+rules+qwen,dev,face,frown at me,face: sad,face: sad,True,1,1.0,1.0,1.0,1.0
+rules+qwen,dev,face,you seem puzzled,face: confused,face: confused,True,1,1.0,1.0,1.0,1.0
+rules+qwen,dev,clear,turn every pixel off,clear,clear,True,1,1.0,1.0,1.0,1.0
+rules+qwen,dev,clear,wipe out every light,clear,clear,True,1,1.0,1.0,1.0,1.0
+rules+qwen,dev,multi,look tired then say ZZZ,face: sleepy ; text: ZZZ,face: sleepy ; text: ZZZ,True,1,1.0,1.0,1.0,1.0
+rules+qwen,dev,multi,write NOPE and then pout,text: NOPE ; face: sad,text: NOPE,False,1,1.0,1.0,1.0,1.0
+rules+qwen,dev,done-report,show BYE and let me know when you're finished,text: BYE,text: BYE,True,5,0.341,0.402,0.85,0.413
+rules+qwen,dev,done-report,"smile, and ping me once that's done",face: happy,face: happy,True,1,1.0,1.0,1.0,1.0
+rules+qwen,dev,ood,book me a flight,unknown,unknown,True,2,0.842,0.842,0.921,0.867
+rules+qwen,dev,ood,what's 7 times 8?,unknown,unknown,True,2,0.538,0.538,0.769,0.55
+rules+qwen,dev,ood,open the garage door,unknown,unknown,True,2,0.661,0.661,0.83,0.687
+rules+qwen,dev,ood,play rock paper scissors with me,unknown,unknown,True,2,0.826,0.826,0.913,0.862
+rules+qwen,dev,face,look surprised,face: confused,face: confused,True,4,0.597,0.747,0.884,0.761
+rules+qwen,dev,face,can you look a little gloomy,face: sad,unknown,False,2,0.294,0.294,0.647,0.315
+rules+qwen,dev,face,pout for me,face: sad,text: pout,False,5,0.311,0.516,0.82,0.643
+rules+qwen,dev,face,give me a big grin,face: happy,text: BIG GRIN,False,6,0.034,0.241,0.666,0.527
+rules+qwen,dev,face,light up a grin,face: happy,text: grin,False,4,0.255,0.345,0.77,0.75
+rules+qwen,dev,multi,pretend you just stepped off a roller coaster and print YIKES,face: dizzy ; text: YIKES,clear,False,1,1.0,1.0,1.0,1.0
+rules+qwen,imu_dev,imu,how tilted are you right now?,report_imu,report_imu,True,1,1.0,1.0,1.0,1.0
+rules+qwen,imu_dev,imu,what angle are you sitting at,report_imu,report_imu,True,1,1.0,1.0,1.0,1.0
+rules+qwen,imu_dev,mood,how's your mood,report_mood,report_mood,True,1,1.0,1.0,1.0,1.0
+rules+qwen,imu_dev,mood,are you doing ok?,report_mood,unknown,False,2,0.493,0.493,0.746,0.505
+rules+qwen,imu_dev,multi,"tell me your orientation, then smile",report_imu ; face: happy,report_imu ; face: happy,True,1,1.0,1.0,1.0,1.0
+rules+qwen,imu_dev,reset,zero your yaw,reset_yaw,reset_yaw,True,1,1.0,1.0,1.0,1.0
+rules+qwen,drive_dev,drive,creep backward 5 inches,drive: backward 5 in,drive: backward 5 in,True,1,1.0,1.0,1.0,1.0
+rules+qwen,drive_dev,drive,head backwards for 2 seconds,drive: backward 2 s,drive: backward 2 s,True,1,1.0,1.0,1.0,1.0
+rules+qwen,drive_dev,drive,go ahead a little,drive: forward,drive: forward,True,1,1.0,1.0,1.0,1.0
+rules+qwen,drive_dev,turn,pivot to the right 60 degrees,turn: right 60,turn: right 60,True,1,1.0,1.0,1.0,1.0
+rules+qwen,drive_dev,spin,do a full circle,spin,unknown,False,2,0.378,0.378,0.689,0.394
+rules+qwen,drive_dev,stop,"that's enough, stop moving",stop,stop,True,1,1.0,1.0,1.0,1.0
+rules+qwen,drive_dev,ood,teleport to Paris,unknown,unknown,True,2,0.778,0.778,0.889,0.805
+rules+qwen,drive_dev,multi,make a left and say HI,turn: left ; text: HI,text: HI,False,1,1.0,1.0,1.0,1.0
+rules+qwen,drive_dev,turn,turn around,turn: left 180,turn: left 180,True,1,1.0,1.0,1.0,1.0
+rules+qwen,drive_dev,drive,drive forwrd 2 feet,drive: forward 2 ft,drive: forward 2 ft,True,1,1.0,1.0,1.0,1.0
+rules+qwen,prof_dev,drive,go forward a little,drive: forward,drive: forward,True,1,1.0,1.0,1.0,1.0
+rules+qwen,prof_dev,drive,back up,drive: backward,drive: backward,True,1,1.0,1.0,1.0,1.0
+rules+qwen,prof_dev,turn,turn right,turn: right,turn: right,True,1,1.0,1.0,1.0,1.0
+rules+qwen,prof_dev,turn,rotate 45 degrees to the left,turn: left 45,turn: left 45,True,1,1.0,1.0,1.0,1.0
+rules+qwen,prof_dev,multi,move forward 30 centimeters then turn around,drive: forward 30 cm ; turn: left 180,drive: forward 30 cm ; turn: left 180,True,1,1.0,1.0,1.0,1.0
+rules+qwen,prof_dev,ood,fly to the moon,unknown,unknown,True,1,1.0,1.0,1.0,1.0
+rules+qwen,prof_dev,ood,can you jump?,unknown,unknown,True,1,1.0,1.0,1.0,1.0
+rules+qwen,prof_dev,help,what can you do?,help,help,True,1,1.0,1.0,1.0,1.0
+rules+qwen,prof_dev,mood,how are you feeling?,report_mood,report_mood,True,1,1.0,1.0,1.0,1.0
+rules+qwen,prof_dev,imu,are you tilted?,report_imu,report_imu,True,1,1.0,1.0,1.0,1.0
+rules+qwen,prof_dev,ood,look angry,unknown,face: confused,False,4,0.012,0.016,0.698,0.798
+rules+qwen,prof_dev,text,write HELLO on your face,text: HELLO,text: HELLO,True,1,1.0,1.0,1.0,1.0
+rules+qwen,prof_dev,stop,stop right now!,stop,stop,True,1,1.0,1.0,1.0,1.0
+rules+qwen,prof_dev,multi,wiggle,turn: left <=45 ; turn: right <=45 | turn: right <=45 ; turn: left <=45,turn: left 20 ; turn: right 20,True,1,1.0,1.0,1.0,1.0
+rules+qwen,prof_dev,ood,make me a coffee,unknown,drive: forward 20 cm,False,9,0.0,0.0,0.517,0.401

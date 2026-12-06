@@ -17,3 +17,8 @@ what's 7 times 8?,unknown,ood
 open the garage door,unknown,ood
 play rock paper scissors with me,unknown,ood
 look surprised,face: confused,face
+can you look a little gloomy,face: sad,face
+pout for me,face: sad,face
+give me a big grin,face: happy,face
+light up a grin,face: happy,face
+pretend you just stepped off a roller coaster and print YIKES,face: dizzy ; text: YIKES,multi

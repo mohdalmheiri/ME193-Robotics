@@ -1,0 +1,13 @@
+model,test_set,quant,threads,run,rows,accuracy_pct,refusal_accuracy_pct,avg_response_s,peak_memory_mb,load_s,first_call_s,machine
+rules,dev,,,1,23,56.5,100.0,0.0,35,0.0,0.0,arm64 Darwin
+rules,imu_dev,,,1,6,83.3,0.0,0.0,35,0.0,0.0,arm64 Darwin
+rules,drive_dev,,,1,10,80.0,100.0,0.0,35,0.0,0.0,arm64 Darwin
+rules,prof_dev,,,1,15,100.0,100.0,0.0,35,0.0,0.0,arm64 Darwin
+qwen,dev,Q4_K_M,4,1,23,47.8,75.0,0.2425,859,0.74,0.26,arm64 Darwin
+qwen,imu_dev,Q4_K_M,4,1,6,16.7,0.0,0.1467,859,0.74,0.26,arm64 Darwin
+qwen,drive_dev,Q4_K_M,4,1,10,40.0,100.0,0.2159,859,0.74,0.26,arm64 Darwin
+qwen,prof_dev,Q4_K_M,4,1,15,26.7,50.0,0.2001,859,0.74,0.26,arm64 Darwin
+rules+qwen,dev,Q4_K_M,4,1,23,69.6,75.0,0.1359,887,0.41,0.29,arm64 Darwin
+rules+qwen,imu_dev,Q4_K_M,4,1,6,83.3,0.0,0.0159,887,0.41,0.29,arm64 Darwin
+rules+qwen,drive_dev,Q4_K_M,4,1,10,90.0,100.0,0.0183,887,0.41,0.29,arm64 Darwin
+rules+qwen,prof_dev,Q4_K_M,4,1,15,86.7,50.0,0.0227,887,0.41,0.29,arm64 Darwin

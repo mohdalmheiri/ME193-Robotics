@@ -98,3 +98,34 @@ re-run**. The one real miss: "scoot forward a bit" (refused). Results:
   `pet.understand`). Affects no dev or test row except that holdout row.
 - "scoot" / "scooch" as drive words (not typo-matched). Keep rule on the four dev sets:
   no answer changed on any row.
+
+## The copied text example (2026-12-06), judged on dev + imu_dev + drive_dev + prof_dev
+
+New dev rows first (from that night's board tries; never the test sets): "can you look a little
+gloomy" → `face: sad`, "pout for me" → `face: sad`, "give me a big grin" → `face: happy`,
+"light up a grin" → `face: happy`, and "pretend you just stepped off a roller coaster and print
+YIKES" → `face: dizzy ; text: YIKES`. (The "act like the room is whirling around you, then spell
+out WOW" phrase Mohammed suggested is a hard-set test row, so a different dizzy + text row was
+written instead.) Keep rule: no dev row goes from right to wrong; the demo phrases ("type HELLO",
+"yo put a smiley up", "you look like you need a nap") must still go to the model. Keyword
+synonyms for gloomy/pout/grin were not an option: every face already has its 3 synonyms.
+Laptop runs, results in `text_example_swap/`.
+
+| model / demo mode | dev (23) | imu_dev (6) | drive_dev (10) | prof_dev (15) | right → wrong | "BRB" answers (qwen) |
+|---|---|---|---|---|---|---|
+| before (current prompt) | 11 / 16 | 1 / 5 | 4 / 9 | 4 / 13 | | 6 |
+| A: BRB example → ("post the word LUNCH", "text: LUNCH") | 12 / 17 | 0 / 5 | 3 / 8 | 4 / 13 | 3 (show BYE…, how's your mood, do a full circle) | 0 (5 × "text: LUNCH") |
+| B: A + ("it's a miserable rainy day", "face: sad") + ("you just won the jackpot!", "face: happy") | 12 / 17 | 1 / 5 | 3 / 8 | 5 / 13 | 2 (show BYE…, do a full circle) | 0 |
+| C: BRB example → ("stick NOODLE up there", "text: NOODLE") | 12 / 17 | 1 / 5 | 3 / 8 | 4 / 13 | 1 (do a full circle: spin → unknown) | 0 ("text: NOODLE" appears instead) |
+
+**None kept.** The finding: the model doesn't copy "BRB" because of that word; when it's unsure
+it copies **whatever text example the prompt has** (BRB, LUNCH, NOODLE). Swapping the example
+moves the copying around and costs other rows. Variant C came closest, but "do a full circle"
+(a likely demo phrase) would go from spin to a refusal. The demo phrases went to the model in
+every variant (the keyword rules weren't touched).
+
+Also checked: the board's lower confidence than in run 5 ("yo put a smiley up" 0.37 vs 0.59)
+isn't the board. With the current code the laptop gives 0.39 (and 0.48 for "you look like you
+need a nap", 0.76 for "type HELLO", vs 0.49 and 0.80 on the board): the drop came with the
+2026-12-03 prompt/grammar changes. The prompt cache gives the same confidence whether a message
+comes first or after others (0.388 both).
