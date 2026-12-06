@@ -595,11 +595,15 @@ class Pet:
             print(f"Display failed: {e!r}")
             reply = "Sorry, something went wrong while I was doing that."
         self.personality.on_command_done(time.monotonic())
+        # Played by idle() AFTER the reply below is sent: they never delay it.
+        with state_lock:
+            face = pet_state["face"]
         if self.wants_flourish(decision, actions, reply):
-            with state_lock:
-                face = pet_state["face"]
-            # Played by idle() AFTER the reply below is sent: it never delays it.
             self.personality.start_flourish(face, time.monotonic())
+        elif decision.command == baseline.CELEBRATE_REPLY and reply.endswith(DONE_REPLY):
+            self.personality.start_flourish("happy", time.monotonic())    # good news: a hop
+        elif face == "sleepy" and reply.endswith(DONE_REPLY) and any(a.new_mood == "sleepy" for a in actions):
+            self.personality.start_yawn(time.monotonic())                  # a commanded sleepy face
         set_state(state="waking_up" if self.waking else "idle")
         self.client.publish(REPLY_TOPIC, reply)
         print(f"-> reply: {reply!r}")

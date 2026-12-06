@@ -136,6 +136,7 @@ GLANCE_MAX_S = 40.0
 GLANCE_S = 0.6              # ...for this long
 YAWN_FRAMES = [("yawn", 1.2), ("yawn_wide", 0.8), ("yawn", 0.4)]   # once, when it gets sleepy
 DIZZY_SPIN_S = 0.15         # dizzy (while idle): the eyes' gap moves one step this often
+SLEEPY_BEFORE_YAWN_S = 0.4  # a command that sets the sleepy face: the face first, then a yawn
 FLOURISH_HOP_S = 0.15       # after a command that doesn't set a face: 2 hops up, this long each
 TILT_REACT_DEG = 25.0       # "whoa" face when pitch or roll is this far from the resting angle...
 TILT_CALM_DEG = 17.0        # ...until it's back within this

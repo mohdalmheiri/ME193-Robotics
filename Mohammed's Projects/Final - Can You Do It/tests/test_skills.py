@@ -1338,3 +1338,67 @@ class TestChatReplies(unittest.TestCase):
             for message, _ in self.CASES:
                 p.handle(message, time.monotonic())
         self.assertEqual(sum(1 for m in sent if m == DONE_REPLY), len(self.CASES))
+
+
+class TestCelebrateAndYawn(unittest.TestCase):
+    """Matrix-only touches (2026-12-06): a hop after good news, and a yawn when a command
+    leaves the pet on the sleepy face. Both play AFTER the reply, never touch the motors,
+    and the command's result (the face) shows first."""
+
+    class Screen:
+        def __init__(self):
+            self.frames = []
+
+        def draw(self, bits):
+            self.frames.append(bits)
+
+    class ExplodingMotors:
+        def __getattr__(self, name):
+            raise AssertionError(f"an animation touched the motors ({name})")
+
+    def run_message(self, message, seconds=3.5):
+        """Handle one message on a fake clock, then idle for `seconds`; returns (frames, replies)."""
+        from unittest import mock
+        args = type("A", (), {"rules_first": True, "llm": None})()
+        screen = self.Screen()
+        p = pet.Pet(args, screen, hardware.FakeIMU([]), translator=None, rng=random.Random(3),
+                    motors=self.ExplodingMotors())
+        pet.set_state(face="happy")
+        sent = []
+        p.client = type("C", (), {"publish": lambda self, topic, msg, **k: sent.append((topic, msg))})()
+        clock = [1000.0]
+        p.personality.last_message = clock[0]                       # no "long silence" greeting
+        with mock.patch("pet.time.monotonic", lambda: clock[0]), mock.patch("time.sleep"):
+            p.handle(message, clock[0])
+            after_reply = len(screen.frames)
+            while clock[0] < 1000.0 + seconds:
+                clock[0] += 0.05
+                p.idle()
+        replies = [m for t, m in sent if t == pet.REPLY_TOPIC]
+        return screen.frames, after_reply, replies
+
+    def test_good_news_hops_after_the_face(self):
+        from faces import frame_for
+        frames, after_reply, replies = self.run_message("I passed my test!")
+        self.assertEqual(replies, [DONE_REPLY])
+        self.assertIn(frame_for("bounce:happy"), frames[after_reply:])     # the hop, after the reply
+
+    def test_other_chat_replies_dont_hop(self):
+        from faces import frame_for
+        frames, _, _ = self.run_message("you're so cute")
+        self.assertNotIn(frame_for("bounce:happy"), frames)
+
+    def test_a_commanded_sleepy_face_shows_first_then_yawns(self):
+        from faces import frame_for
+        for message in ["face: sleepy", "I'm so tired"]:                   # a command, and chat REST UP
+            frames, after_reply, replies = self.run_message(message)
+            self.assertEqual(replies, [DONE_REPLY], message)
+            first_face = next(f for f in frames if f in (frame_for("sleepy"), frame_for("yawn")))
+            self.assertEqual(first_face, frame_for("sleepy"), message)      # the result first
+            self.assertIn(frame_for("yawn"), frames[after_reply:], message)  # then the yawn
+            self.assertEqual(frames[-1], frame_for("sleepy"), message)      # and it ends sleepy
+
+    def test_other_faces_dont_yawn(self):
+        from faces import frame_for
+        frames, _, _ = self.run_message("face: sad")
+        self.assertNotIn(frame_for("yawn"), frames)

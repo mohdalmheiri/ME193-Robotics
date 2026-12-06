@@ -1270,3 +1270,14 @@ since "I feel" contains a report_mood keyword), then the model.
   forward" → drove 20 cm, no HI!; "drive forward 2 s" + "good morning, stop" 0.8 s later →
   stopped after 0.8 s (about 22 cm), no MORNING!. Mohammed's ideas from the rehearsal: a hop after
   good news, and a yawn before a commanded sleepy face (next).
+- **Safe point:** the chat feature committed and pushed (3ff695e), tagged **`v2-chat`**.
+- **Two matrix touches from the rehearsal** (tests first: 4 new, written and seen failing
+  before the code; 144 in total): a **hop after good news** (the reply `text: YAY! ; face:
+  happy`, `baseline.CELEBRATE_REPLY`; other chat replies don't hop), and a **yawn when a command
+  leaves the pet sleepy** ("face: sleepy", "yes" to a sleepy question, chat REST UP). CLAUDE.md
+  says a command's result always shows immediately, so the sleepy face shows first, then the yawn
+  (0.4 s, then the yawn frames, then sleepy), instead of a yawn delaying the face by 2.4 s. Both
+  reuse the post-command hop mechanism: they play after the reply is sent, never touch the motors
+  (tested with motors that fail if touched). One deploy (started fine); on the board: "I passed my
+  test!" → YAY!, then the face hopped; "I'm so tired" → REST UP, then sleepy, a yawn, sleepy;
+  "type HELLO" → model 0.80, thinking face then HELLO, unchanged.

@@ -46,7 +46,8 @@ a clear stretch of table or floor.
 10. "how are you feeling?" → its mood
 11. **Chat** (keyword rules, instant; text scrolls, then it ends on the face):
     "good morning pet" → MORNING! + happy; "I'm so stressed about my exam" → YOU GOT THIS +
-    happy; "I got a 95 on my quiz!" → YAY! + happy; "you're so cute" → THANKS! + happy.
+    happy; "I got a 95 on my quiz!" → YAY! + happy, then a hop; "you're so cute" → THANKS! +
+    happy; "I'm so tired" → REST UP, then sleepy, a yawn, sleepy.
     A command still wins: "hey, drive forward" just drives.
 
 ## Showing the language model (for the demo and the video)

@@ -84,6 +84,12 @@ class Personality:
         self.play([(f"bounce:{face}", hop), (face, hop), (f"bounce:{face}", hop), (face, hop)],
                   now, flourish=True)
 
+    def start_yawn(self, now):
+        """After a command leaves the pet sleepy: the sleepy face first (the command's
+        result shows at once), then a yawn, then sleepy again."""
+        self.play([("sleepy", settings.SLEEPY_BEFORE_YAWN_S)] + list(settings.YAWN_FRAMES) + [("sleepy", 0.1)],
+                  now, flourish=True)
+
     # --- tilt ---------------------------------------------------------------
     def is_tilted(self, snap, now):
         """True while pitch or roll is far from the resting angle ("whoa").

@@ -168,6 +168,7 @@ FEELINGS = [  # (words, text, face)
     (["sick"], "GET WELL", "sad"),
     (["happy", "great", "excited"], "YAY!", "happy"),
 ]
+CELEBRATE_REPLY = "text: YAY! ; face: happy"   # good news (and "I'm excited"): the pet also hops
 GOOD_NEWS = re.compile(r"\b(i|we) (passed|aced|won)\b"
                        r"|\bi got (a |an )?(\d+|perfect|full marks|the job|a good grade|good grades)\b")
 LETTER_GRADE = re.compile(r"\b[Ii] got an? [AB][+-]?(?![a-z])")   # capital A/B only: "I got a cold" isn't a grade
@@ -193,7 +194,7 @@ def chat_reply(message):
         return "text: THANKS! ; face: happy"
     # good news
     if GOOD_NEWS.search(text) or LETTER_GRADE.search(message):
-        return "text: YAY! ; face: happy"
+        return CELEBRATE_REPLY
     # how the user feels: first person + a feeling word
     if FIRST_PERSON.match(text):
         for feeling_words, reply, face in FEELINGS:
