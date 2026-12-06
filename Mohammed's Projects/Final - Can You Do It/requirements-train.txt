@@ -1,0 +1,11 @@
+# Only for the LoRA fine-tune experiment (tests/make_training_data.py, training/), on an
+# Apple-silicon Mac, in its own environment (.venv-train) so the pet's .venv is untouched:
+#   python3 -m venv .venv-train && .venv-train/bin/pip install -r requirements-train.txt
+mlx-lm==0.32.2
+# For converting the merged model to GGUF with llama.cpp's convert_hf_to_gguf.py
+# (llama.cpp at commit f5e6915c2, the one llama-cpp-python 0.3.38 bundles; its gguf-py
+# package is installed from that checkout: pip install <llama.cpp>/gguf-py)
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.11.0
+sentencepiece==0.2.3
+protobuf==4.25.9

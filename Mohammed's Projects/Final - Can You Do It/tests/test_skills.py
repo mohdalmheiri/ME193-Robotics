@@ -1215,3 +1215,57 @@ class TestTurnSlowsDown(unittest.TestCase):
         moving = [p for p in powers if p]
         self.assertEqual(moving[0], settings.TURN_SPEED)            # starts at full turning power
         self.assertEqual(moving[-1], settings.TURN_SLOW_SPEED)      # ends slow
+
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import make_training_data as mtd                         # noqa: E402
+
+
+class TestTrainingDataLeakage(unittest.TestCase):
+    """The LoRA training data (tests/make_training_data.py) must stay away from every test/dev row."""
+
+    def test_a_near_copy_is_caught(self):
+        protected = mtd.load_protected_rows()
+        char, words, _, _ = mtd.nearest("spin around", protected)        # a real test row
+        self.assertTrue(mtd.too_close(char, words))
+        char, words, _, _ = mtd.nearest("ok clear the screen!", protected)
+        self.assertTrue(mtd.too_close(char, words))
+
+    def test_generated_examples_are_far_enough_and_valid(self):
+        protected = mtd.load_protected_rows()
+        kept, dropped = mtd.generate(150, seed=7, protected=protected)
+        self.assertGreater(len(dropped), 0)                               # the check does drop some
+        for r in kept:
+            self.assertFalse(mtd.too_close(r["char"], r["words"]), r)
+            self.assertTrue(r["answer"] == UNKNOWN or is_command(r["answer"]), r)
+
+    def test_the_example_words_never_appear_in_test_rows(self):
+        import csv, glob, re
+        text = " ".join(row["message"].lower() for path in glob.glob(os.path.join(os.path.dirname(
+            os.path.abspath(__file__)), "commands*.csv")) for row in csv.DictReader(open(path, newline="")))
+        for w in mtd.WORDS:
+            self.assertIsNone(re.search(re.escape(w.lower()), text), w)
+
+
+class TestEveryStopPhraseSkipsTheModel(unittest.TestCase):
+    """Every stop phrase in the test/dev sets is caught by the keyword rules BEFORE the
+    model, so a model mistake (a fine-tuned model read "stop right now!" as
+    "turn: right") can never reach the motors."""
+
+    class NoModel:
+        def translate(self, message, every_token=False):
+            raise AssertionError(f"the model was asked about a stop phrase: {message!r}")
+
+    def test_stop_phrases(self):
+        import csv, glob
+        rows = []
+        for path in sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), "commands*.csv"))):
+            with open(path, newline="") as f:
+                rows += [(os.path.basename(path), r["message"]) for r in csv.DictReader(f)
+                         if r["expected"].strip().lower() == "stop"]
+        self.assertGreaterEqual(len(rows), 5, rows)                      # the sets do have stop rows
+        for path, message in rows:
+            self.assertTrue(baseline.is_stop(message), (path, message))
+            for args in (Args, RulesFirstArgs):                          # every mode
+                decision = pet.understand(message, self.NoModel(), None, args, FakeClient(), now=0.0)
+                self.assertEqual(decision.command, "stop", (path, message))

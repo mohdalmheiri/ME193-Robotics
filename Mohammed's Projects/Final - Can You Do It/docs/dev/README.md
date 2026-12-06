@@ -129,3 +129,25 @@ isn't the board. With the current code the laptop gives 0.39 (and 0.48 for "you 
 need a nap", 0.76 for "type HELLO", vs 0.49 and 0.80 on the board): the drop came with the
 2026-12-03 prompt/grammar changes. The prompt cache gives the same confidence whether a message
 comes first or after others (0.388 both).
+
+## A stronger model? 1.5B and a LoRA fine-tune (2026-12-06), not adopted
+
+Full write-up in docs/lab_log.md and training/README.md; per-row results in training/results/.
+Pet accuracy and wrong actions use the pet's real order (stop words, can't-do list, keyword
+rules, model confidence: ≥ 0.5 acts, 0.2-0.5 asks, < 0.2 refuses).
+
+| | current 0.5B | 1.5B | LoRA round 1 | LoRA round 2 |
+|---|---|---|---|---|
+| dev, model only (54) | 20 | 32 | 42 | 42 (43 on the board) |
+| dev, pet accuracy | 45 | — | 49 | **50** |
+| dev, wrong actions | 4 | — | 5 | 3 (all from the rules) |
+| dev, right → wrong (demo mode) | — | 5 | 1 | 0 |
+| demo phrases (HELLO / smiley / nap) | 0.80 / 0.37 asks / 0.49 asks | broken / 0.91 / 0.70 | 0.98 / **text: happy** / 1.00 | 0.98 / 0.999 / 1.00 |
+| board, s per command | 3.5 | 6.4 | — | 3.0 |
+| run 7 test sets (52), pet accuracy / wrong actions | 47 / 1 | — | — | 48 / 3 |
+| **blind set (15), pet accuracy** | **7** | — | — | 6 |
+
+The dev sets and generated validation data said round 2 was clearly better; the blind set
+(everyday chat and feelings) said it wasn't: it refuses anything that isn't a clear command.
+Lesson: training data from one person's generator, judged on sets that person had read, can't
+show how real people talk; that needs data from several people and an untouched blind set.

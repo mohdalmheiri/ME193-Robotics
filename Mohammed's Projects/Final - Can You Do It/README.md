@@ -125,6 +125,7 @@ Final - Can You Do It/
 │                               MPU-6050, Maker Drive + watchdog, light); deploy_pet.py,
 │                               calibrate.py (guided calibration, laptop side)
 ├── app/controller.html         phone controller: buttons, STOP, replies, live status, face preview
+├── training/                   LoRA fine-tune experiment (not adopted): tools, results, how to rerun
 ├── tests/
 │   ├── commands.csv, commands_hard.csv          runs 1-4 test sets (unchanged)
 │   ├── commands_v2.csv, commands_hard_v2.csv    run 5+: one row changed for driving
@@ -241,6 +242,14 @@ Driving is a **spec change** (your professor asked for it), so run 5 uses **v2**
   3. **Check more often near the end:** a shorter pause in the last part of a turn (e.g.
      20 ms instead of 50), cutting the "between two checks" delay (idle drawing is paused
      during turns, so the extra Bridge traffic doesn't compete with anything).
+
+- **Chat and feelings** ("Good morning!", "I got 92 on my quiz!", "heyyy u awake?"): the pet has
+  no skill for answering a person, so these get refused or asked about (7 of 15 on a blind set
+  of everyday wishes, 2026-12-06). A fine-tuned model trained on generated commands made this
+  worse (6 of 15: it learned to refuse anything that isn't a clear command; `training/`).
+  Next: (1) a **reply skill** (e.g. `reply: <words>`, shown as text or with a fitting face) so
+  the model has a right answer for chat; (2) **training data from several people**, not one
+  generator, with a blind set nobody tunes on.
 
 ### Credits
 

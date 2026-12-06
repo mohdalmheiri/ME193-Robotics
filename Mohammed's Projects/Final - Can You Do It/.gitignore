@@ -3,3 +3,16 @@ models/
 
 # Built copy of board_app/ with real files (board_app/build.py); deploy_pet.py makes it.
 board_app_build/
+
+# The LoRA experiment's own Python environment and its model files (large)
+.venv-train/
+training/base/
+training/adapters*/
+training/fused*/
+# Generated training data (rebuilt exactly by tests/make_training_data.py from its seeds)
+# and the conversion logs; the readable *_examples.csv tables and train_r*.log stay
+training/*.jsonl
+training/r2/
+training/convert_*.log
+training/quantize_*.log
+training/fuse_*.log

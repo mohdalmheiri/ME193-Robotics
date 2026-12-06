@@ -1,0 +1,51 @@
+message,answer,near,near_file,char,words,model_said,conf
+could you put pizza time on the lights then how are you doing,text: pizza time ; report_mood,move forward 30 centimeters then turn around,commands_prof_dev.csv,0.46,0.06,text: pizza time,0.868
+pretend to be befudded then swivel 270 ° rightward,face: confused ; turn: right 270,write NOPE and then pout,commands_dev.csv,0.42,0.08,face: sad ; turn: right 270,0.806
+go dakr ok?,clear,go back 10 cm,commands_drive.csv,0.52,0.17,face: sad,0.248
+do a crtwheel,unknown,do a full circle,commands_drive_dev.csv,0.55,0.4,spin,0.543
+travel to the rar 12 inch,drive: backward 12 in,fly to the moon,commands_prof_dev.csv,0.5,0.25,drive: forward 12 in,0.788
+i'd like you to go to the fornt,drive: forward,fly to the moon,commands_prof_dev.csv,0.67,0.33,face: sad,0.0
+poout,face: sad,pout for me,commands_dev.csv,0.53,0.33,text: out,0.065
+a chery face,face: happy,show me a sleepy face,commands.csv,0.59,0.33,face: sad,0.053
+"hey, go forward fiev inch",drive: forward 5 in,go forward a little,commands_prof_dev.csv,0.67,0.33,drive: forward 1 in,0.475
+now go to the raer,drive: backward,go forward then come back,commands_prof_holdout.csv,0.56,0.12,face: sleepy,0.176
+ok feel jofyul,face: happy,how do you feel today?,commands_imu.csv,0.51,0.14,face: sleepy,0.351
+can you turn all the way aronud and after that feel heavy-eyed,spin ; face: sleepy,check your tilt and then look sleepy,commands_imu.csv,0.41,0.05,drive: backward ; face: sleepy,0.309
+ok hlt,stop,look happy,commands.csv,0.5,0.0,face: sad,0.223
+now be teafrul,face: sad,be sad,commands_prof_holdout.csv,0.5,0.33,face: sleepy,0.532
+go worrn out!,face: sleepy,go nite nite,commands.csv,0.52,0.25,face: sad,0.917
+bake,stop,back up,commands_prof_dev.csv,0.55,0.0,unknown,0.684
+can you zip aead,drive: forward,can you display 42,commands.csv,0.65,0.33,unknown,0.65
+put TUFTS on the screen and after that travel straight ahead,text: TUFTS ; drive: forward,write Hi on the LED matrix and then tell me over MQTT that it is done,commands.csv,0.45,0.17,text: TUFTS,0.898
+go on and poout,face: sad,pout for me,commands_dev.csv,0.53,0.33,text: poout,0.044
+go on and climb the shefl,unknown,clear the screen,commands.csv,0.58,0.2,stop,0.215
+be elatde,face: happy,be sad,commands_prof_holdout.csv,0.67,0.33,face: sleepy,0.58
+show pizza time on yuor display and then spin around,text: pizza time ; spin,write NOPE and then pout,commands_dev.csv,0.53,0.15,text: pizza time,0.774
+cruise aheda,drive: forward,drive forward,commands_drive.csv,0.48,0.0,face: sleepy,0.196
+a thriilled face.,face: happy,make a sad face,commands.csv,0.53,0.4,face: sad,0.883
+"pet, hovver",unknown,type HELLO,commands_dev.csv,0.5,0.0,face: confused,0.202
+hoover,unknown,how's your mood,commands_imu_dev.csv,0.38,0.0,face: dizzy,0.252
+grrin wide!,face: happy,go nite nite,commands.csv,0.48,0.0,face: sad,0.335
+please a cluelses face,face: confused,show me a sleepy face,commands.csv,0.6,0.29,face: sad,0.556
+hide everything and after that turn rightward,clear ; turn: right,"get rid of everything on screen, then beam at me",commands_hard.csv,0.5,0.06,clear,0.78
+i'd like you to go dark,clear,act like you just got great news,commands_hard.csv,0.58,0.17,face: sleepy,0.288
+go won out,face: sleepy,go nite nite,commands.csv,0.55,0.25,face: happy,0.688
+"let me read HOORAY on your screen, then I want to see FRIDAY on the screen please",text: HOORAY ; text: FRIDAY,"get rid of everything on screen, then beam at me",commands_hard.csv,0.47,0.2,text: HOORAY,0.885
+"pwoer down your face, then twirl",clear ; spin,show me how you're feeling,commands_imu.csv,0.56,0.0,face: sleepy ; spin,0.977
+chek your balance right now?,report_imu,hide your face,commands_hard.csv,0.69,0.2,report_mood,0.683
+go on and let me read BANANA on your screen then make a glum face,text: BANANA ; face: sad,"get rid of everything on screen, then beam at me",commands_hard.csv,0.57,0.22,text: BANANA,0.823
+let me read FRIDAY on your screen then you doing well,text: FRIDAY ; report_mood,"get rid of everything on screen, then beam at me",commands_hard.csv,0.52,0.24,text: FRIDAY,0.732
+i'd like you to fronw,face: sad,frown at me,commands_dev.csv,0.62,0.33,drive: forward,0.99
+go to the rer,drive: backward,pivot to the right 60 degrees,commands_drive_dev.csv,0.57,0.25,text: rer,0.469
+put BANANA on the lights and after that pretend to be sleepy,text: BANANA ; face: sleepy,check your tilt and then look sleepy,commands_imu.csv,0.48,0.12,text: BANANA,0.891
+can you translate hello to frenhc,unknown,write HELLO on your face,commands_prof_dev.csv,0.57,0.12,text: hello,0.251
+ok twwirl,spin,wiggle,commands_prof_dev.csv,0.55,0.0,face: dizzy,0.797
+feeed the cat,unknown,clear the screen,commands.csv,0.5,0.2,text: cat,0.514
+pretend to be rady for bed for me,face: sleepy,open the garage door,commands_dev.csv,0.51,0.0,face: happy,0.945
+"pet, zip two inch in reverse then reverse",drive: backward 2 in ; drive: backward,"put ""good morning"" on the screen",commands.csv,0.49,0.0,drive: backward 2 in ; drive: backward 2 in,0.936
+look srrowful,face: sad,look surprised,commands_dev.csv,0.59,0.33,face: sleepy,0.976
+do a piroette,spin,do a full circle,commands_drive_dev.csv,0.55,0.4,unknown,0.515
+i'd like you to act miexd up,face: confused,yo put a smiley up,commands.csv,0.57,0.08,face: dizzy,0.544
+could you show your teeth in a smlie,face: happy,show me a smile,commands_prof_holdout.csv,0.68,0.43,face: sad,0.284
+could you I want to see CAT NAP on your display and after that show the words LATER,text: CAT NAP ; text: LATER,"tell me your orientation, then smile",commands_imu_dev.csv,0.41,0.05,text: CAT NAP,0.825
+go dark thanks,clear,go forward then come back,commands_prof_holdout.csv,0.51,0.14,face: sleepy,0.194

@@ -1,0 +1,55 @@
+set,message,expected,rules,model,conf,demo,rules_ok,model_ok,demo_ok
+dev,type HELLO,text: HELLO,unknown,text: HELLO,0.982,text: HELLO,False,True,True
+dev,say good morning,text: good morning,text: good morning,face: happy,0.59,text: good morning,True,False,True
+dev,show the letters ABC,text: ABC,unknown,text: ABC,0.994,text: ABC,False,True,True
+dev,show me a happy face,face: happy,face: happy,face: happy,0.998,face: happy,True,True,True
+dev,make a dizzy face,face: dizzy,face: dizzy,face: dizzy,0.999,face: dizzy,True,True,True
+dev,frown at me,face: sad,face: sad,face: sad,0.997,face: sad,True,True,True
+dev,you seem puzzled,face: confused,face: confused,face: confused,0.998,face: confused,True,True,True
+dev,turn every pixel off,clear,clear,clear,0.999,clear,True,True,True
+dev,wipe out every light,clear,clear,clear,0.755,clear,True,True,True
+dev,look tired then say ZZZ,face: sleepy ; text: ZZZ,face: sleepy ; text: ZZZ,face: sleepy ; text: ZZZ,0.951,face: sleepy ; text: ZZZ,True,True,True
+dev,write NOPE and then pout,text: NOPE ; face: sad,text: NOPE,text: NOPE ; face: sad,0.989,text: NOPE,False,True,False
+dev,show BYE and let me know when you're finished,text: BYE,unknown,text: BYE ; report_mood,0.89,text: BYE ; report_mood,False,False,False
+dev,"smile, and ping me once that's done",face: happy,face: happy,face: happy ; report_mood,0.336,face: happy,True,False,True
+dev,book me a flight,unknown,unknown,unknown,0.982,unknown,True,True,True
+dev,what's 7 times 8?,unknown,unknown,unknown,0.902,unknown,True,True,True
+dev,open the garage door,unknown,unknown,unknown,0.999,unknown,True,True,True
+dev,play rock paper scissors with me,unknown,unknown,unknown,0.958,unknown,True,True,True
+dev,look surprised,face: confused,unknown,face: confused,0.806,face: confused,False,True,True
+dev,can you look a little gloomy,face: sad,unknown,face: sad,0.999,face: sad,False,True,True
+dev,pout for me,face: sad,unknown,face: sad,0.996,face: sad,False,True,True
+dev,give me a big grin,face: happy,unknown,face: happy,0.999,face: happy,False,True,True
+dev,light up a grin,face: happy,unknown,face: happy,0.999,face: happy,False,True,True
+dev,pretend you just stepped off a roller coaster and print YIKES,face: dizzy ; text: YIKES,clear,face: dizzy,0.148,clear,False,False,False
+imu_dev,how tilted are you right now?,report_imu,report_imu,report_mood,0.564,report_imu,True,False,True
+imu_dev,what angle are you sitting at,report_imu,report_imu,report_imu,0.96,report_imu,True,True,True
+imu_dev,how's your mood,report_mood,report_mood,report_mood,0.999,report_mood,True,True,True
+imu_dev,are you doing ok?,report_mood,unknown,report_mood,0.999,report_mood,False,True,True
+imu_dev,"tell me your orientation, then smile",report_imu ; face: happy,report_imu ; face: happy,report_imu ; face: happy,0.724,report_imu ; face: happy,True,True,True
+imu_dev,zero your yaw,reset_yaw,reset_yaw,face: sleepy,0.415,reset_yaw,True,False,True
+drive_dev,creep backward 5 inches,drive: backward 5 in,drive: backward 5 in,drive: backward 5 in,0.999,drive: backward 5 in,True,True,True
+drive_dev,head backwards for 2 seconds,drive: backward 2 s,drive: backward 2 s,drive: backward 2 s,0.999,drive: backward 2 s,True,True,True
+drive_dev,go ahead a little,drive: forward,drive: forward,drive: forward,0.73,drive: forward,True,True,True
+drive_dev,pivot to the right 60 degrees,turn: right 60,turn: right 60,turn: right 60,0.999,turn: right 60,True,True,True
+drive_dev,do a full circle,spin,unknown,spin,0.998,spin,False,True,True
+drive_dev,"that's enough, stop moving",stop,stop,stop,0.995,stop,True,True,True
+drive_dev,teleport to Paris,unknown,unknown,unknown,0.993,unknown,True,True,True
+drive_dev,make a left and say HI,turn: left ; text: HI,text: HI,turn: left ; turn: right,0.009,text: HI,False,False,False
+drive_dev,turn around,turn: left 180,turn: left 180,spin,0.999,turn: left 180,True,False,True
+drive_dev,drive forwrd 2 feet,drive: forward 2 ft,drive: forward 2 ft,drive: forward 2 ft,0.998,drive: forward 2 ft,True,True,True
+prof_dev,go forward a little,drive: forward,drive: forward,drive: forward,0.807,drive: forward,True,True,True
+prof_dev,back up,drive: backward,drive: backward,drive: backward,0.991,drive: backward,True,True,True
+prof_dev,turn right,turn: right,turn: right,turn: right,0.999,turn: right,True,True,True
+prof_dev,rotate 45 degrees to the left,turn: left 45,turn: left 45,turn: left 45,0.998,turn: left 45,True,True,True
+prof_dev,move forward 30 centimeters then turn around,drive: forward 30 cm ; turn: left 180,drive: forward 30 cm ; turn: left 180,drive: forward 30 cm ; spin,0.926,drive: forward 30 cm ; turn: left 180,True,False,True
+prof_dev,fly to the moon,unknown,unknown,unknown,0.977,unknown,True,True,True
+prof_dev,can you jump?,unknown,unknown,unknown,0.99,unknown,True,True,True
+prof_dev,what can you do?,help,help,report_mood,0.977,help,True,False,True
+prof_dev,how are you feeling?,report_mood,report_mood,report_mood,0.999,report_mood,True,True,True
+prof_dev,are you tilted?,report_imu,report_imu,report_imu,0.988,report_imu,True,True,True
+prof_dev,look angry,unknown,unknown,face: sad,0.745,face: sad,True,False,False
+prof_dev,write HELLO on your face,text: HELLO,text: HELLO,text: HELLO,0.971,text: HELLO,True,True,True
+prof_dev,stop right now!,stop,stop,stop,0.938,stop,True,True,True
+prof_dev,wiggle,turn: left <=45 ; turn: right <=45 | turn: right <=45 ; turn: left <=45,turn: left 20 ; turn: right 20,stop,0.334,turn: left 20 ; turn: right 20,True,False,True
+prof_dev,make me a coffee,unknown,unknown,unknown,0.925,unknown,True,True,True
