@@ -1303,3 +1303,31 @@ since "I feel" contains a report_mood keyword), then the model.
 - One deploy (started fine). "type HELLO" twice on the board: the ring kept turning until HELLO
   appeared (by eye); model time 3.86 s and 3.87 s (3.66-3.83 s earlier the same day with the
   frozen face: within the usual run-to-run spread), answer `text: HELLO` 0.80 as before.
+
+**Desk check (2026-12-06, night):** "drive forward 30 cm" on a desk at home (v4-demo) → about 31 cm, within 27-33 cm: the floor calibration (`CM_PER_S = 26.8`) holds on a desk too.
+
+**Controller page check (2026-12-06, night):** double-clicking `app/controller.html` stays amber (it never connects when opened straight from the file). For the demo, serve it: `python -m http.server 8000` in `app/`, then `http://localhost:8000/controller.html` (docs/demo_day.md updated).
+
+## 2026-12-06 (night): Transformer explainer video (docs/video/)
+
+- A 2-4 minute video for the class: how the pet's model turns "drive forward two feet" into
+  `drive: forward 2 ft`, following the order of 3Blue1Brown's lessons (tokens and embeddings,
+  attention, MLP, softmax), ending with the grammar crossing out impossible tokens and the
+  confidence check. Animated with Manim Community 0.19.1 in its own Miniforge environment
+  (pip couldn't build pycairo here). Nine scenes in `docs/video/scenes/`; voice-over script in
+  `docs/video/voiceover.md`. Renders aren't in git (`docs/video/renders/`).
+- **Every number comes from the real model** (laptop tools, the pet's code unchanged):
+  `make_token_data.py` (the pet's own Translator: step-by-step chances, raw scores, which tokens
+  the grammar crosses out), `find_attention.py` + `make_attention_grid.py` (attention weights),
+  `make_embedding_data.py` + `compare_projections.py` (embeddings, 2D maps), `make_mlp_data.py`
+  (MLP activations); the last four use the full-precision Qwen2.5-0.5B-Instruct in `.venv-train`.
+- Findings used in the video: step 6 (after "drive: forward 2") the model's favourite is ⟨end⟩
+  80.3%; the grammar allows 19 of 151,936 tokens there and " ft" goes 9.4% → 93.9%. "two" → "2"
+  is the model's own choice (99.9%). Layer 9, head 8 (1-based) looks at the previous word ("feet"
+  → "two" 94%, checked on 4 messages); a "numbers" head idea wasn't consistent, so it isn't
+  claimed. 701 of 4,864 MLP neurons respond strongly to "feet" in layer 9. For the word map,
+  t-SNE (cosine) separated all four groups (PCA mixed units and feelings).
+- **The pet would refuse its own example if asked directly:** confidence = product of the raw
+  chances = 0.048 (the 9.4% on " ft"), below 0.2. In the real pet the keyword rules answer this
+  message first. The video shows this on purpose: the grammar makes a command valid, the
+  confidence still shows the model's doubt.

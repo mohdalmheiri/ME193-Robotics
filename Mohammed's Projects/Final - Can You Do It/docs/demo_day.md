@@ -25,7 +25,7 @@ a clear stretch of table or floor.
 
 ## The controller page
 
-- **On the laptop:** double-click `app/controller.html`. Opening it straight from the file hasn't been tested yet: try it the night before; if it doesn't connect, serve it as below and open `http://localhost:8000/controller.html`.
+- **On the laptop:** serve the page and open it in the browser: in `app/`, run `python -m http.server 8000`, then open `http://localhost:8000/controller.html`. Don't double-click `app/controller.html`: tested 2026-12-06, opened straight from the file it stays amber (never connects).
 - **On the phone:** on the laptop, in `app/`: `python -m http.server 8000`; on the phone (same
   network as the laptop): `http://<laptop's address>:8000/controller.html` (the address:
   `ipconfig getifaddr en0`). Campus Wi-Fi may block phone-to-laptop connections: if the page
@@ -89,6 +89,9 @@ too, or just use mobile data on the phone.
 **Before demo day:** check once on campus that the board gets online on Tufts Wi-Fi (the
 badge turns green "pet online"). Campus addresses change and are reused by classmates'
 boards, so never open a board address there; the page doesn't need one.
+
+**Desk check (2026-12-06):** "drive forward 30 cm" on the home desk went about 31 cm, so the
+floor calibration (`CM_PER_S = 26.8`) holds on desks too.
 
 Wheels in the air draw less current than on the floor: the power bank test with the wheels
 on the floor (calibrate.py `power`) should be done before demo day.
