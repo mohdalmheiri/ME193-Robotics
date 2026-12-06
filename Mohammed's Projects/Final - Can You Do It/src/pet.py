@@ -55,7 +55,7 @@ import paho.mqtt.client as mqtt
 
 import baseline
 import settings
-from faces import face_frame, frame_for
+from faces import face_frame, frame_for, THINKING_SPIN
 from imu import ImuState, describe_orientation
 from motion import Driver
 from personality import Personality
@@ -395,6 +395,8 @@ class Pet:
         self.last_frame = None                      # the exact pixels sent last (only send changes)
         self.wheels_moving = False                  # True during a drive/turn: no idle animations
         self.was_waking = False                     # to notice the moment the model is ready
+        self.think_stop = threading.Event()         # set: the thinking animation stops
+        self.think_thread = None                    # draws the thinking frames while the model runs
         self.was_sleepy = False                     # sleepy just before the latest message
         self.client = None
         self.stop_event = threading.Event()
@@ -498,6 +500,8 @@ class Pet:
         face = key.rpartition(":")[2]
         if face.startswith("dizzy_spin_"):
             face = "dizzy"                          # /status shows the face, not the animation frame
+        elif face.startswith("thinking_"):
+            face = "thinking"
         self.shown = (face, key.startswith("blink:"))
         set_state(showing=face)
         if force or frame != self.last_frame:
@@ -506,7 +510,34 @@ class Pet:
             set_state(frame=frame)
 
     def show_thinking(self):
-        self.draw("thinking")
+        """The model is about to run (it blocks this thread for 3-8 s on the board), so a
+        small thread animates the thinking face meanwhile. Only the matrix is touched:
+        nothing else uses the Bridge during a model call (the main loop is waiting, and
+        the wheels never move while the model runs). stop_thinking() ends it."""
+        self.stop_thinking()
+        self.think_stop.clear()
+        self.draw_key(THINKING_SPIN[0])
+
+        def animate():
+            start, step = time.monotonic(), 0
+            while not self.think_stop.wait(settings.THINKING_STEP_S):
+                if time.monotonic() - start > settings.THINKING_MAX_S:
+                    break                           # safety: never animate forever
+                step += 1
+                self.draw_key(THINKING_SPIN[step % len(THINKING_SPIN)])
+
+        self.think_thread = threading.Thread(target=animate, name="thinking", daemon=True)
+        self.think_thread.start()
+
+    def stop_thinking(self):
+        """End the thinking animation and wait for it, so nothing draws over the answer."""
+        self.think_stop.set()
+        if self.think_thread is not None:
+            self.think_thread.join(timeout=1.0)
+            self.think_thread = None
+
+    def thinking_running(self):
+        return self.think_thread is not None and self.think_thread.is_alive()
 
     # --- one pass of the main loop ------------------------------------------
     def step(self):
@@ -577,8 +608,11 @@ class Pet:
             self.draw("happy")
 
         # Plain English -> command (or a question back), then the whitelist
-        decision = understand(message, self.translator, self.pending, self.args, self.client,
-                              on_thinking=self.show_thinking, waking=self.waking)
+        try:
+            decision = understand(message, self.translator, self.pending, self.args, self.client,
+                                  on_thinking=self.show_thinking, waking=self.waking)
+        finally:
+            self.stop_thinking()                    # the model has answered (or failed)
         self.pending = decision.pending             # None unless we just asked a question
         set_state(state="busy", waiting_for=self.pending["command"] if self.pending else None)
         if decision.command is not None:

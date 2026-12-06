@@ -58,7 +58,7 @@ on the board: the **thinking face** shows for about 3-4 s first. Checked on the 
 
 | Say | The model | What happens |
 |---|---|---|
-| **"type HELLO"** | `text: HELLO`, confidence 0.80 | acts: scrolls HELLO (about 4 s of thinking, then the text) |
+| **"type HELLO"** | `text: HELLO`, confidence 0.80 | acts: scrolls HELLO (about 4 s of thinking, with the ring turning and the eyes following it, then the text) |
 | **"you look like you need a nap"**, then **"yes"** | `face: sleepy`, 0.49 | asks *"…The closest thing I can do is "face: sleepy". Want me to?"*; "yes" → sleepy face |
 | **"yo put a smiley up"**, then **"yes"** | `face: happy`, 0.37 | asks *"…"face: happy". Want me to?"*; "yes" → happy face |
 

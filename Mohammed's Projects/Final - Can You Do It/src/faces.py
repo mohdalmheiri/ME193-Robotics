@@ -94,17 +94,42 @@ BLANK = ["." * 13] * 8   # all pixels off (used by the "clear" skill)
 # model answer) can ask for them; only pet.py uses them.
 INTERNAL_FACES = {
     "blank": BLANK,
-    "thinking": [        # eyes looking up, "..." for a mouth: the model is running
-        "..##.....##..",
-        "..##.....##..",
-        ".............",
-        ".............",
-        ".............",
-        "...#..#..#...",
-        ".............",
-        ".............",
-    ],
 }
+
+# The first thinking face (until 2026-12-06): eyes up, "..." for a mouth. It looked
+# frozen during the 3-8 s model call, so it's kept here only as an option.
+THINKING_V1 = [
+    "..##.....##..",
+    "..##.....##..",
+    ".............",
+    ".............",
+    ".............",
+    "...#..#..#...",
+    ".............",
+    ".............",
+]
+
+
+# Thinking, animated (Mohammed's pick, design "H"): a small ring in the top-right
+# corner with two lit pixels going round it, and the eyes leaning toward where they
+# are. pet.py steps through the frames every THINKING_STEP_S while the model runs.
+_RING = [(0, 10), (0, 11), (0, 12), (1, 12), (2, 12), (2, 11), (2, 10), (1, 10)]
+
+
+def _thinking_frame(step):
+    eyes = "...##.##....." if step in (0, 1, 2, 7) else "....##.##...."
+    rows = [".............", eyes, eyes, ".............", ".............", ".....##......",
+            ".............", "............."]
+    for k in (step, step + 1):
+        r, c = _RING[k % 8]
+        rows[r] = rows[r][:c] + "#" + rows[r][c + 1:]
+    return rows
+
+
+THINKING_SPIN = [f"thinking_{i}" for i in range(8)]
+for _i in range(8):
+    INTERNAL_FACES[THINKING_SPIN[_i]] = _thinking_frame(_i)
+INTERNAL_FACES["thinking"] = INTERNAL_FACES["thinking_0"]   # a single frame, where one is needed
 
 # Animation frames (2026-12-03), also only shown by the pet itself
 INTERNAL_FACES.update({

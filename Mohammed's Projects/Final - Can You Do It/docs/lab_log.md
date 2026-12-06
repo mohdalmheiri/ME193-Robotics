@@ -1281,3 +1281,25 @@ since "I feel" contains a report_mood keyword), then the model.
   (tested with motors that fail if touched). One deploy (started fine); on the board: "I passed my
   test!" → YAY!, then the face hopped; "I'm so tired" → REST UP, then sleepy, a yawn, sleepy;
   "type HELLO" → model 0.80, thinking face then HELLO, unchanged.
+- **Safe point:** the hop and yawn committed (c6fa196), tagged **`v3-demo`**.
+- **Animated thinking face.** The old one (eyes up, "...") looked frozen during the 3-8 s
+  model call, because the call blocks the main loop, so nothing could animate. Previewed on the
+  board without a deploy: three first ideas (dots appearing one at a time, eyes glancing left
+  and right, a raised eyebrow with blinks), then A/B/C, D/E/F (D a rising thought bubble, E a
+  small turning "busy" ring), then G/H. Mohammed found eye movement alone looked like
+  *searching*, and liked the designs where something moves away from the face; he picked **H**:
+  a ring of 8 positions in the top-right corner with two lit pixels going round (one step every
+  0.12 s), and the eyes leaning toward where they are. The old face is kept as `THINKING_V1`.
+- **How it can't get in the way:** `show_thinking` starts a short-lived thread that steps the
+  frames (sending a frame only when it changes); `handle` stops it and waits for it (in a
+  `finally`, so also when the model fails) before anything else is drawn; a 30 s safety stop.
+  Only the matrix is touched: during a model call the main loop is waiting and the wheels never
+  move. The model's C code releases Python's lock, so the thread doesn't slow it down.
+  `/status` says "thinking", not the frame names. Tests first (4, seen failing; 148 in total,
+  stable over 3 repeat runs): it keeps moving through a 0.8 s fake model call (5 or more
+  different frames), the answer is drawn right after the last thinking frame, the thread is
+  stopped and draws nothing more, it stops when the model fails, and motors that fail if touched
+  are never touched.
+- One deploy (started fine). "type HELLO" twice on the board: the ring kept turning until HELLO
+  appeared (by eye); model time 3.86 s and 3.87 s (3.66-3.83 s earlier the same day with the
+  frozen face: within the usual run-to-run spread), answer `text: HELLO` 0.80 as before.

@@ -1402,3 +1402,76 @@ class TestCelebrateAndYawn(unittest.TestCase):
         from faces import frame_for
         frames, _, _ = self.run_message("face: sad")
         self.assertNotIn(frame_for("yawn"), frames)
+
+
+class TestThinkingAnimation(unittest.TestCase):
+    """While the model runs (it blocks the main loop for 3-8 s on the board), a small
+    thread animates the thinking face (a turning ring the eyes follow). It must keep
+    moving the whole time, stop before anything else is drawn, never delay the reply,
+    and never touch the motors."""
+
+    class Screen:
+        def __init__(self):
+            self.frames, self.lock_free = [], True
+
+        def draw(self, bits):
+            self.frames.append(bits)
+
+    class SlowModel:
+        def __init__(self, seconds, answer="face: sad"):
+            self.seconds, self.answer = seconds, answer
+
+        def translate(self, message, every_token=False):
+            time.sleep(self.seconds)                            # like a model call on the board
+            return self.answer, {"raw": [0.99], "decision": [0.99]}, self.seconds
+
+    class ExplodingMotors:
+        def __getattr__(self, name):
+            raise AssertionError(f"the thinking animation touched the motors ({name})")
+
+    def make_pet(self, model):
+        args = type("A", (), {"rules_first": True, "llm": "qwen", "confidence": "product",
+                              "low": 0.2, "high": 0.5})()
+        screen = self.Screen()
+        p = pet.Pet(args, screen, hardware.FakeIMU([]), translator=model, rng=random.Random(4),
+                    motors=self.ExplodingMotors())
+        sent = []
+        p.client = type("C", (), {"publish": lambda self, topic, msg, **k: sent.append((topic, msg))})()
+        return p, screen, sent
+
+    def test_it_keeps_moving_while_the_model_runs_and_stops_after(self):
+        from faces import THINKING_SPIN, frame_for
+        spin = {frame_for(k) for k in THINKING_SPIN}
+        p, screen, sent = self.make_pet(self.SlowModel(0.8))
+        start = time.monotonic()
+        p.handle("what do you reckon about that", start)        # no rule matches: the model runs
+        took = time.monotonic() - start
+        seen = [f for f in screen.frames if f in spin]
+        self.assertGreaterEqual(len(set(seen)), 5)               # several different frames in 0.8 s
+        self.assertLess(took, 0.8 + 3.5)                         # model + the 2 s answer hold, no extra
+        last_spin = max(i for i, f in enumerate(screen.frames) if f in spin)
+        self.assertEqual(screen.frames[last_spin + 1], frame_for("sad"))   # the answer comes right after
+        self.assertFalse(p.thinking_running())                   # the thread has stopped
+        frames_after = len(screen.frames)
+        time.sleep(0.3)
+        self.assertEqual(len(screen.frames), frames_after)       # and draws nothing more
+        self.assertIn((pet.REPLY_TOPIC, DONE_REPLY), sent)
+
+    def test_it_stops_when_the_model_fails(self):
+        class Broken:
+            def translate(self, message, every_token=False):
+                time.sleep(0.3)
+                raise RuntimeError("model crashed")
+        p, screen, sent = self.make_pet(Broken())
+        p.handle("what do you reckon about that", time.monotonic())
+        self.assertFalse(p.thinking_running())
+
+    def test_status_says_thinking_not_the_frame_name(self):
+        p, screen, sent = self.make_pet(None)
+        p.draw_key("thinking_3")
+        self.assertEqual(pet.pet_state["showing"], "thinking")
+
+    def test_the_old_face_is_kept(self):
+        import faces
+        self.assertEqual(len(faces.THINKING_V1), 8)
+        self.assertEqual(faces.INTERNAL_FACES["thinking"], faces.INTERNAL_FACES["thinking_0"])
