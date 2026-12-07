@@ -4,6 +4,7 @@
     ~/miniforge3/envs/manim/bin/python docs/video/fit_voice.py --preview    # 480p
     ~/miniforge3/envs/manim/bin/python docs/video/fit_voice.py              # final 1080p
     ~/miniforge3/envs/manim/bin/python docs/video/fit_voice.py --join-only  # only join the rendered scenes again
+    ~/miniforge3/envs/manim/bin/python docs/video/fit_voice.py --remix      # only mix the music again
 
 Steps:
   1. Trim each recording (docs/video/voice/sceneN.m4a, not in git) to 0.4 s before the first
@@ -50,7 +51,7 @@ OPENING = [
 ]
 FADE = 0.4                       # crossfade from the opening into the title card (s)
 MUSIC_GAIN = 0.6                 # music level where nobody speaks (about -4 dB from the track)
-DUCK_DB = 16                     # how far the music drops under the voice
+DUCK_DB = 22                     # how far the music drops under the voice
 
 
 def trim(src, dst):
@@ -143,6 +144,8 @@ def main():
     preview, check = "--preview" in sys.argv, "--check" in sys.argv
     quality, folder = ("-ql", "480p15") if preview else ("-qh", "1080p60")
     parts = [os.path.join(MEDIA, "videos", m, folder, f"{c}.mp4") for m, c in [TITLE] + SCENES]
+    if "--remix" in sys.argv:                             # the joined video with the voice is kept
+        return mix_music(output(preview, "voice"), output(preview))
     if "--join-only" in sys.argv:
         join(build_opening(parts[0], folder), parts, output(preview, "voice"))
         return mix_music(output(preview, "voice"), output(preview))
