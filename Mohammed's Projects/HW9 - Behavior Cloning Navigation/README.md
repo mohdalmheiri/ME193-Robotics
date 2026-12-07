@@ -11,12 +11,9 @@ instruction in the same situation. The interesting part is doing this with very 
 data. We are allowed at most 10 full walks in total, for both partners together, including
 correction walks. That means cleaning the labels before training matters as much as the
 model. For example, people press "turn" a moment after they start turning, so the label
-lands late. The board runs everything and serves the phone page itself, so no laptop or
-internet is needed on the walk.
-
-> **Status (2026-11-17):** folder and plan set up. No board code, data or policy yet.
-> Sections below describe the planned design; [docs/process_log.md](docs/process_log.md)
-> records what changes as we build it.
+lands late. The board runs everything and serves the phone page itself on its own Wi-Fi
+network, so no laptop or internet is needed on the walk. Finished on 2026-11-19: trained on 7
+route walks (demonstrations plus DAgger corrections), then a final filmed test walk.
 
 ## How it works
 
@@ -38,45 +35,63 @@ internet is needed on the walk.
   turn is counted when the heading changes by more than 60° within 3 s. The heading
   itself slowly drifts over a long walk, so the policy never uses it directly. It only
   uses the number of turns. A first test on Raph's recorded walk showed every turnaround
-  clearly ([`media/ankle_turns_raph.png`](media/ankle_turns_raph.png)); 90° corners are
-  tested next. **Backup:** a second MPU-6050 at the waist, if the ankle can't count
-  corners.
-- **Stairs (optional):** a small classifier that says "on stairs" or not.
+  clearly ([`media/ankle_turns_raph.png`](media/ankle_turns_raph.png)). On Step 0's loops
+  every 90° corner changed the heading by more than 60° within 2 s, for both walkers
+  (`media/step0_*.png`), so the waist sensor planned as a backup wasn't needed.
+- **Stairs:** no stairs classifier was built, so `on_stairs` is always false. "Stairs" is
+  still an action: the walkers tapped it, and the policy learned where it comes from the
+  steps since the last turn.
 
 **What the policy sees and does**
 
 | Observation (input) | Action (output) |
 |---|---|
-| steps since the last turn (or meters since the last turn: both are saved, to be compared) | Straight |
+| steps since the last turn, in buckets of 4 | Straight |
 | turns so far (left, right) | Left |
-| on stairs (yes / no) | Right |
+| on stairs (always no: no classifier) | Right |
 | | Stairs |
 | | Arrived |
 
-**The policy: a lookup table first.** This follows the
+Meters since the last turn were dropped: with this counter they are just steps × 0.41 m, so
+they add nothing.
+
+**The policy: a lookup table.** This follows the
 [AnnaCode Table Cloner](https://chrisbuerginrogers.github.io/ME193-Robotics/Public%20stuff/AnnaCode/cloner.html).
 During demonstrations, every situation the walker is in gets a tally of the actions they
 chose there. When navigating, the board gives the most common action for the current
-situation. If that exact situation never came up, it uses the closest one that did. The
-whole policy is a table you can read, so it is easy to check what it learned. We'll try a
-small neural net only if the table isn't good enough.
+situation. If that exact situation never came up, it uses the closest one that did (a
+different turn count costs 100, stairs 50, each step bucket 1, so the same stretch comes
+first). Correction rows count 3 times. The whole policy is a table you can read
+(`training/policy_report.md`), so it is easy to check what it learned. The board reloads
+`policy.json` whenever it changes, so a new policy needs no restart.
 
-**Cleaning the labels before training**
-- Shift each turn label a few steps earlier, to undo the walker's reaction delay.
-- Choose how many steps before a turn the instruction should appear, so a new walker has
-  time to react.
-- Fix the label that stays on for a step after a turn ends (a known bug in the page).
+**Cleaning the labels before training** (`training/clean_labels.py`; raw files are never
+changed)
+- The board's counted turns place the turn labels; the walker's taps only check them.
+  Each counted turn gets its Left/Right label on the **6 steps before it** (about 3 s of
+  walking, so a new walker has time to react), up to the step where the board counted it.
+- Inside that warning the turn wins, even over a Stairs tap. On our route the stairs end
+  right at the first left, and without this rule the Left warning was hidden under Stairs.
+  Arrived taps are always kept; every other row is Straight. This also removes a Left/Right
+  label left on after a turn (a known page bug).
+- Taps are matched to counted turns and reported: on time, late, missing, the other way, or
+  a tap with no counted turn (a missed turn or a mis-tap, to check by hand).
+- Walks with a missed turn are excluded or cut off where the turn count stopped matching the route
+  (`data/walks_excluded.txt`, `data/walks_trim.txt`). Correction rows are kept as tapped.
 
 **Corrections (DAgger)**
 - On a correction walk, the policy guides. When it gives a wrong instruction, the walker
   presses the right one.
-- The corrected moments are added to the training data, and the table is rebuilt. This
-  teaches the policy situations the demonstrations never showed, such as a missed turn.
+- The corrected moments are added to the training data (counting 3 times), and the table
+  is rebuilt. In all four correction walks the walkers corrected the policy's early "Left"
+  on the stairs to "Stairs", which moved the first Left from step 24 to step 32.
 
 **The phone page**
 - The board serves the page itself (the App Lab `web_ui` brick, port 7000), as in HW7.
-- The phone joins the board over a phone hotspot. Wi-Fi is only the link between phone
-  and board; it is never used to find where the walker is.
+- On walking days the board makes its own Wi-Fi network, **NolopNav**, and the phone opens
+  the page at http://10.42.0.1:7000 (Chris confirmed a network of our own on campus was OK).
+  Wi-Fi is only the link between phone and board; it is never used to find where the walker
+  is.
 - Two tabs: **Record demo** (label a demonstration) and **Navigate + correct** (follow
   the policy; with "Save my corrections" ticked, every correction tap is saved for DAgger).
 - It reads the board's state from `GET /api/state`: `steps`, `distance_m`, `turns_left`,
@@ -93,15 +108,36 @@ small neural net only if the table isn't good enough.
 - The board saves each walk as one CSV; the phone's download is a backup. The columns are
   explained in [data/README.md](data/README.md).
 
+### The route and the walks
+
+**Route B:** stairs down, left, straight, left, (stairs), Nolop. 11 walks were recorded, one
+over the limit of 10 ([data/README.md](data/README.md) has the official log):
+
+| Walks | Kind | Used |
+|---|---|---|
+| W01, W03, W04 | demonstrations (Mohammed, Raph) | trained on |
+| W02 | demonstration | excluded: its 3rd left wasn't counted |
+| W05-W08 | DAgger correction walks | trained on (W05 up to step 40 and W07 up to step 36, where their turn counts stopped matching the route) |
+| W09, W10 | final-test attempts | aborted, no data |
+| W11 | final filmed test | kept as a record, not trained on |
+
+**The final policy:** 7 walks, 127 rows, 23 situations. 0 turns: Straight 0-7, Stairs 8-31,
+Left 32-39; 1 turn: Left 0-7; 2 turns: Straight 0-11, Left 12-23; 3 turns: Stairs 0-3,
+Straight 4-11, Arrived from 12. Leaving one walk out, it agrees with 78% of the
+demonstrations' rows.
+
+**The final test (W11):** one filmed walk of Route B in Navigate + correct, on the final
+policy. It needed 3 corrections: Straight at the bottom of the stairs, Straight after the
+first left, and Arrived at Nolop. Cause: the two lefts after the stairs were counted as one
+turn, so the board's turn count was one behind for the rest of the walk.
+
 ## Hardware
 
 - Arduino UNO Q, on a USB power bank
 - 1 × MPU-6050 at 0x68 with the board on the right lower leg, near the ankle: exactly
   HW7's setup, short wire. It gives both the steps and the turns.
-- Backup only, if the ankle can't count corners: a second MPU-6050 at the waist (0x69, AD0
-  tied to 3.3 V) on a long wire
-- A phone for the page and the hotspot
-- The route: start point still to be decided, ending at Nolop
+- A phone for the page, on the board's NolopNav network
+- The route: Route B, ending at Nolop
 
 ## Files
 
@@ -140,6 +176,9 @@ HW9 - Behavior Cloning Navigation/
 | [training/requirements.txt](training/requirements.txt) | Laptop packages for label cleanup, training and the checks |
 | `data/step0/`, `data/sensor_swap/` | Raw ankle recordings from Step 0 and the sensor-swap experiment |
 | `data/live_test/` | Test walks saved by the board during the Live-mode test, and the page's download of walk 2 |
+| `data/walks/`, `data/cleaned/` | The route walks as saved by the board, and the cleaned copies used for training |
+| `data/walks_excluded.txt`, `data/walks_trim.txt` | Walks left out of training, and walks cut off where their turn count stopped matching the route |
+| [training/policy_report.md](training/policy_report.md), `uno_q/python/policy.json` | The final policy table, readable and as the board loads it |
 | [data/README.md](data/README.md) | Walk file naming, CSV columns and the 10-walk log |
 | [data/RECORDING_CHECKLIST.md](data/RECORDING_CHECKLIST.md) | Step-by-step for testing the counter and recording each walk |
 | [docs/process_log.md](docs/process_log.md) | Dated record of decisions and results |
@@ -177,11 +216,9 @@ HW9 - Behavior Cloning Navigation/
   use up the budget. The log is in [data/README.md](data/README.md).
 - **Step counter:** Raph's CNN counter, not the HW7 counter: on Step 0's loops it was
   within 2 steps for both walkers and both sensors, while the HW7 counter undercounted
-  Mohammed by 21-34% on either sensor. It is judged further from the route demos (both
-  walkers on the same route). The numpy port matches his PyTorch version to within
-  0.000001 per score, with the same strides on every recording. A numpy test with the
-  same layer sizes ran 5 nets on one window in about 35 ms on the UNO Q (one window every
-  250 ms); the port itself is timed on the board in build step 4.
+  Mohammed by 21-34% on either sensor. The numpy port matches his PyTorch version to within
+  0.000001 per score, with the same strides on every recording. 5 nets on one window take
+  about 35 ms on the UNO Q (one window every 250 ms, about 14% of one core).
 - **Turns from the ankle:** Step 0 passed for both walkers: every 90° corner changed the
   heading by more than 60° within 2 s (lowest 71°), straight walking stayed under 23°.
   Walking corners read about 12% short (spot turns read the full angle); turns are only
@@ -190,10 +227,15 @@ HW9 - Behavior Cloning Navigation/
   It is measured for each axis while standing still for 5 s at the start of every walk
   and subtracted before taking the turn around "up"; measured as one number around "up",
   it depends on the leg's tilt and the loops came out 74° apart.
-- **Board as its own Wi-Fi network:** possible, but while it is on, the laptop can't reach
-  the board to deploy. The phone hotspot (already set up on the board) is the plan.
-- **Still to decide:** start point, the exact route, and whether it stays inside a
-  building or crosses campus.
+- **Turn threshold:** a slow corner can be missed: in W07 the first left took about 9 s with
+  a pause, so no 3 s window reached 60°, and two lefts were counted as one. Replaying Step 0
+  at 45° instead double-counted corners on 6 of 8 recordings (60° matched all 8), so it
+  stayed at 60°.
+- **Board's own Wi-Fi network:** while NolopNav is on, the laptop can only reach the board
+  over USB (`update_policy.py --via usb`) or by joining NolopNav. The board switches back to
+  Tufts_Robot each evening (`uno_q/README.md`, "Walking days").
+- **Power losses:** a power loss mid-walk ended W08 and wrote zeros into the board's app log,
+  so the walk state is checked through `/api/state` instead of the log.
 
 ## Credits
 

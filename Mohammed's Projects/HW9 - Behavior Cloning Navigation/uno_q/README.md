@@ -5,9 +5,11 @@ and serves the phone page, all on the board. No laptop or internet is needed on 
 on walking days the board makes its own Wi-Fi network, **NolopNav**, and the phone opens
 the page at **http://10.42.0.1:7000** (see "Walking days" below).
 
-**Status (2026-11-18):** build steps 1, 3-7 and 9 run on the board (page, sensor, Raph's
-step counter, `/api/state`, `/api/reset`, `/api/rows`, turn counting); 2 and 8 are skipped.
-Next: walking tests with the board on the ankle. The build order is near the end.
+**Status (finished 2026-11-19):** build steps 1, 3-7 and 9 run on the board (page, sensor,
+Raph's step counter, `/api/state`, `/api/reset`, `/api/rows`, turn counting); 2 and 8 were
+skipped. `/api/predict` (the lookup-table policy, for Navigate + correct) was added for the
+route walks. All 11 route walks ran on this app (see the project README). The build order is
+near the end.
 
 ## How the phone and the board talk
 
