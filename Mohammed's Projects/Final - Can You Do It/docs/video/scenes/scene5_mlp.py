@@ -15,7 +15,7 @@ import numpy as np
 from manim import (DOWN, LEFT, RIGHT, UP, Arrow, Dot, FadeIn, FadeOut, Rectangle, RoundedRectangle,
                    Scene, Text, VGroup, Write)
 
-from common import ACCENT, HIGHLIGHT, LED_ON, TEXT, background
+from common import FittedScene, ACCENT, HIGHLIGHT, LED_ON, TEXT, background
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 M = json.load(open(os.path.join(HERE, "..", "mlp_data.json")))
@@ -48,7 +48,7 @@ def neuron_grid(values, cols=70, size=4.0):
     return VGroup(dim, lit)
 
 
-class MLP(Scene):
+class MLP(FittedScene):
     def construct(self):
         self.add(background())
         heading = Text("The MLP, and 24 layers", font_size=42, color=TEXT).to_edge(UP, buff=0.3)
@@ -62,17 +62,23 @@ class MLP(Scene):
         right = column(f"{M['hidden']} numbers").move_to(RIGHT * 5.6 + DOWN * 0.3)
         a1 = Arrow(left[0].get_right(), strip.get_left(), buff=0.15, color=TEXT, stroke_width=3)
         a2 = Arrow(strip.get_right(), right[0].get_left(), buff=0.15, color=TEXT, stroke_width=3)
+        self.cue("column")
         self.play(FadeIn(left), FadeIn(word), run_time=0.6)
+        self.cue("grid")
         self.play(FadeIn(a1), run_time=0.3)
         self.play(FadeIn(strip[0]), FadeIn(strip_label), run_time=0.8)   # all dim first
+        self.cue("lit")
         self.play(FadeIn(strip[1], lag_ratio=0.001), run_time=1.4)        # then the strong ones light up
         strong = Text(f"about 1 in 7 respond strongly ({M['strong']} of {M['mlp']:,})", font_size=24,
                       color=HIGHLIGHT).next_to(strip, UP, buff=0.2)
+        self.cue("strong")
         self.play(FadeIn(strong), run_time=0.5)
+        self.cue("out")
         self.play(FadeIn(a2), FadeIn(right), run_time=0.6)
         self.wait(1.6)
 
         # one layer = attention + MLP; 24 of them
+        self.cue("layer")
         self.play(FadeOut(VGroup(left, word, strip, strip_label, right, a1, a2, strong)), run_time=0.6)
         def block(text, color):
             box = RoundedRectangle(corner_radius=0.16, width=3.0, height=1.2).set_stroke(color, 4).set_fill(color, 0.15)
@@ -82,6 +88,7 @@ class MLP(Scene):
         plus = Arrow(attn.get_right(), mlp.get_left(), buff=0.05, color=TEXT, stroke_width=3)
         one = Text("= one layer", font_size=34, color=TEXT).next_to(layer, DOWN, buff=0.35)
         self.play(FadeIn(attn), FadeIn(plus), FadeIn(mlp), run_time=0.7)
+        self.cue("one_layer")
         self.play(FadeIn(one), run_time=0.4)
         self.wait(0.6)
 
@@ -92,9 +99,12 @@ class MLP(Scene):
             stack.add(r)
         stack.arrange(UP, buff=0.04).move_to(RIGHT * 3.9 + UP * 0.3)
         count = Text(f"× {M['layers']} layers", font_size=32, color=TEXT).next_to(stack, DOWN, buff=0.3)
+        self.cue("stack")
         self.play(FadeIn(stack, lag_ratio=0.08), FadeIn(count), run_time=1.6)
         params = Text(f"{M['parameters']:,} learned numbers", font_size=30, color=HIGHLIGHT)
         params.to_edge(DOWN, buff=0.45)
+        self.cue("params")
         self.play(FadeIn(params, shift=UP * 0.2), run_time=0.6)
         self.wait(1.8)
+        self.cue("end")
         self.play(*[FadeOut(m) for m in self.mobjects if m is not self.mobjects[0]], run_time=0.6)

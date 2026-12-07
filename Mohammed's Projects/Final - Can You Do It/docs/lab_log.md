@@ -1331,3 +1331,25 @@ since "I feel" contains a report_mood keyword), then the model.
   chances = 0.048 (the 9.4% on " ft"), below 0.2. In the real pet the keyword rules answer this
   message first. The video shows this on purpose: the grammar makes a command valid, the
   confidence still shows the model's doubt.
+
+## 2026-12-06 (late night): Video voice-over, robot clips, title card, music
+
+- **Voice-over timing:** Mohammed recorded the voice-over scene by scene (his own wording; not in
+  git). Even stretching left some lines ahead of or behind their animation, so each animation step
+  now waits for the word where it's mentioned: word timestamps from a local Whisper model
+  (`docs/video/transcribe_voice.py`, faster-whisper "small.en"), cue words in `docs/video/cues.py`
+  (61 cues; e.g. scene 7 crosses out at "crossed", ft grows at "winner"), and `self.cue(...)` in the
+  scenes (`FittedScene` in `scenes/common.py`). Each scene fades 0.2 s after the last word, so the
+  voice never runs into the next scene. A dry run (`fit_voice.py --check`) reports late cues: all
+  within 0.3 s except the end of scene 2 (~1 s after the last word).
+- **Robot clips:** four takes filmed with a spoken 3-2-1 countdown, the commands sent over MQTT by
+  `tests/send_command.py` (no code changes). "drive forward two feet" → keyword rules →
+  `drive: forward 2 ft` → capped at 50 cm (1.9 s); "type HELLO" → model → `text: HELLO`. The opening
+  (6.4 s): drive toward the camera, then the thinking ring (1.5x) and HELLO (1.25x), hard cuts, a
+  0.4 s crossfade into a new title card (`scenes/scene0_title.py`). The clips have no sound.
+- **Music:** an original track synthesized in numpy/scipy (`docs/video/make_music.py`): soft pad,
+  plucked arpeggio and bell melody over C - G - Am - F at 72 BPM, no samples. Mixed under the video
+  ducked 16 dB under the voice (`fit_voice.py`); about 2.6 dB under the voice level in the opening and
+  title card. Credited on the credits card ("original, generated in code by Claude").
+- Final video: `docs/video/renders/desk_pet_transformer_1080p.mp4` (not in git; the clips, recordings
+  and music aren't either).

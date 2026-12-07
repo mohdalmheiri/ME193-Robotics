@@ -22,7 +22,7 @@ import sys
 from manim import (DOWN, GREEN_C, LEFT, RED_C, RIGHT, UP, FadeIn, FadeOut, Indicate, Line, Rectangle, Scene,
                    Text, Triangle, VGroup, Write)
 
-from common import ACCENT, HIGHLIGHT, PROJECT, TEXT, background
+from common import FittedScene, ACCENT, HIGHLIGHT, PROJECT, TEXT, background
 
 sys.path.insert(0, os.path.join(PROJECT, "src"))
 import settings                                         # noqa: E402  (the pet's real thresholds)
@@ -49,13 +49,14 @@ def marker(c, color=TEXT):
     return Triangle(fill_color=color, fill_opacity=1, stroke_width=0).scale(0.13).move_to([x_of(c), Y - 0.8, 0])
 
 
-class Confidence(Scene):
+class Confidence(FittedScene):
     def construct(self):
         self.add(background())
         heading = Text("How sure was it?", font_size=42, color=TEXT).to_edge(UP, buff=0.3)
         self.play(Write(heading), run_time=0.8)
         how = Text("confidence = the chances of every chosen token, multiplied (raw, before the grammar)",
                    font_size=22, color=ACCENT).next_to(heading, DOWN, buff=0.25)
+        self.cue("how")
         self.play(FadeIn(how), run_time=0.6)
 
         # the meter: refuse | ask | act
@@ -67,6 +68,7 @@ class Confidence(Scene):
             zones.add(VGroup(r, t))
         ticks = VGroup(*[Text(f"{v:g}", font_size=20, color=TEXT).move_to([x_of(v), Y - 0.45, 0])
                          for v in (0, LOW, HIGH, 1)])
+        self.cue("meter")
         self.play(FadeIn(zones, lag_ratio=0.3), FadeIn(ticks), run_time=1.2)
 
         # three real messages on the board
@@ -77,7 +79,8 @@ class Confidence(Scene):
             label = Text(f"{msg}\n{answer}  {c:.2f}\n→ {did}", font_size=19, color=TEXT, line_spacing=0.75)
             label.next_to(m, DOWN, buff=0.15)
             board.add(VGroup(m, label))
-        for item in board:
+        for item, name in zip(board, ["hello", "smiley", "worn"]):
+            self.cue(name)
             self.play(FadeIn(item, shift=UP * 0.15), run_time=0.6)
             self.wait(0.9)
         note = Text("(measured on the UNO Q)", font_size=18, color=ACCENT).to_edge(DOWN, buff=0.3).to_edge(RIGHT)
@@ -85,6 +88,7 @@ class Confidence(Scene):
         self.wait(0.8)
 
         # our example: valid, but not sure
+        self.cue("example")
         self.play(*[FadeOut(item[1]) for item in board], FadeOut(note), run_time=0.5)
         steps = MSG["steps"]
         parts = " × ".join(f"{s['chosen_raw'] * 100:.1f}%" for s in steps)     # each chosen token's raw chance
@@ -97,6 +101,7 @@ class Confidence(Scene):
         ft = next(s for s in steps if s["chosen"] == " ft")
         weak = Text(f"'ft' was only {ft['chosen_raw']:.1%} before the grammar", font_size=22, color=HIGHLIGHT)
         weak.next_to(group, DOWN, buff=0.2)
+        self.cue("ft")
         self.play(FadeIn(weak), run_time=0.5)
         m = marker(conf, HIGHLIGHT)
         self.play(FadeIn(m, shift=UP * 0.15), Indicate(zones[0], color=RED_C), run_time=0.9)
@@ -107,6 +112,10 @@ class Confidence(Scene):
         aside = Text("(in the real pet, the keyword rules answer this message first; laptop numbers)",
                      font_size=18, color=ACCENT)
         VGroup(lesson, aside).arrange(DOWN, buff=0.15).to_edge(DOWN, buff=0.3)
-        self.play(FadeOut(weak), FadeIn(lesson), FadeIn(aside), run_time=0.7)
+        self.cue("lesson")
+        self.play(FadeOut(weak), FadeIn(lesson), run_time=0.7)
+        self.cue("aside")
+        self.play(FadeIn(aside), run_time=0.5)
         self.wait(2.2)
+        self.cue("end")
         self.play(*[FadeOut(x) for x in self.mobjects if x is not self.mobjects[0]], run_time=0.6)

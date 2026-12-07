@@ -12,11 +12,11 @@ units. Here they are, squashed down to two dimensions."
 import json
 import os
 
-from manim import (DL, DOWN, DR, LEFT, RIGHT, UL, UP, UR, Circle, Dot, FadeIn, FadeOut,
+from manim import (Indicate, DL, DOWN, DR, LEFT, RIGHT, UL, UP, UR, Circle, Dot, FadeIn, FadeOut,
                    ReplacementTransform, RoundedRectangle, Scene, SurroundingRectangle, Text, VGroup,
                    Write)
 
-from common import ACCENT, HIGHLIGHT, TEXT, background
+from common import FittedScene, ACCENT, HIGHLIGHT, TEXT, background
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 D = json.load(open(os.path.join(HERE, "..", "embedding_data.json")))
@@ -69,7 +69,7 @@ def scatter(method, width=11.6, height=4.7, center_y=-0.75):
     return dots, outlines, VGroup()
 
 
-class ScatterStill(Scene):
+class ScatterStill(FittedScene):
     """A still of the 2D picture alone (PROJ=<method> manim -s ...), to compare methods."""
     def construct(self):
         self.add(background())
@@ -82,7 +82,7 @@ class ScatterStill(Scene):
         self.add(heading, outlines, dots, legend, fact, squashed)
 
 
-class Tokens(Scene):
+class Tokens(FittedScene):
     def construct(self):
         self.add(background())
         heading = Text("Tokens and embeddings", font_size=42, color=TEXT).to_edge(UP, buff=0.3)
@@ -100,7 +100,9 @@ class Tokens(Scene):
             chips.add(VGroup(box, label.move_to(box), idt.next_to(box, DOWN, buff=0.12)))
         chips.arrange(RIGHT, buff=0.45).move_to(UP * 1.5)
         vocab = Text(f"tokens from a list of {D['vocab']:,}", font_size=24, color=ACCENT).next_to(chips, DOWN, buff=0.55)
+        self.cue("chips")
         self.play(ReplacementTransform(msg, VGroup(*[ch[:2] for ch in chips])), run_time=1.0)
+        self.cue("ids")
         self.play(*[FadeIn(ch[2]) for ch in chips], FadeIn(vocab), run_time=0.6)
         self.wait(1.0)
 
@@ -117,11 +119,14 @@ class Tokens(Scene):
             columns.add(col)
         dims = Text(f"each token becomes {D['dim']} numbers (its embedding)", font_size=24, color=ACCENT)
         dims.next_to(columns, DOWN, buff=0.3)
+        self.cue("columns")
         self.play(FadeOut(vocab), *[FadeIn(col, shift=DOWN * 0.2) for col in columns], run_time=1.0)
+        self.cue("dims")
         self.play(FadeIn(dims), run_time=0.5)
         self.wait(1.5)
 
         # the squashed 2D picture of 20 real words
+        self.cue("map")
         self.play(FadeOut(VGroup(chips, columns, dims)), run_time=0.6)
         dots, outlines, legend = scatter(PROJECTION)
         self.play(FadeIn(outlines), FadeIn(dots, lag_ratio=0.05), FadeIn(legend), run_time=1.6)
@@ -129,6 +134,16 @@ class Tokens(Scene):
                     font_size=24, color=ACCENT).next_to(heading, DOWN, buff=0.15)
         squashed = Text(f"(real embeddings, {D['dim']} numbers squashed to 2D)", font_size=20, color=ACCENT)
         squashed.next_to(fact, DOWN, buff=0.06)
-        self.play(FadeIn(fact), FadeIn(squashed), run_time=0.6)
-        self.wait(2.5)
+        self.cue("fact")
+        self.play(FadeIn(fact), run_time=0.5)
+        # "numbers sit near numbers, units near units": those two groups light up in turn
+        # (outlines are in the data's group order: numbers, units, directions, feelings)
+        self.cue("numbers")
+        self.play(Indicate(outlines[0][0], color=HIGHLIGHT, scale_factor=1.06), run_time=0.8)
+        self.cue("units")
+        self.play(Indicate(outlines[1][0], color=HIGHLIGHT, scale_factor=1.06), run_time=0.8)
+        self.cue("squashed")
+        self.play(FadeIn(squashed), run_time=0.5)
+        self.wait(1.5)
+        self.cue("end")
         self.play(*[FadeOut(m) for m in self.mobjects if m is not self.mobjects[0]], run_time=0.6)

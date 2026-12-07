@@ -77,3 +77,72 @@ def background(style=None):
             layers.add(Line([-w / 2, j * step, 0], [w / 2, j * step, 0], stroke_width=1,
                             stroke_color="#3A6EA5", stroke_opacity=0.18 if j % 4 else 0.32))
     return layers
+
+
+# ---------------------------------------------------------------------------
+# Timing a scene to its voice-over recording (docs/video/cues.py, fit_voice.py)
+# ---------------------------------------------------------------------------
+import json as _json
+
+from manim import Scene as _Scene
+
+FIT_FILE = os.path.join(HERE, "..", "fit.json")      # written by fit_voice.py (git-ignored)
+sys.path.insert(0, os.path.join(HERE, ".."))
+import cues as _cues                                   # noqa: E402  (the cue words)
+
+
+class FittedScene(_Scene):
+    """A Scene whose animation steps can wait for words of a voice-over recording.
+
+    Normal renders behave exactly like Scene: every self.cue(...) does nothing. With FIT=1 in
+    the environment (fit_voice.py sets it) it reads this scene's recording from fit.json and
+    the cue words from cues.py, then:
+      - plays the recording from the first frame,
+      - self.cue("name") waits until the moment that cue word is spoken (if the scene is
+        already past that moment it carries on at once, and the delay is reported),
+      - self.cue("end"), just before the closing fade, waits for the last word plus 0.2 s,
+      - the last frame is held until the recording ends, so the voice never runs into the
+        next scene.
+    Animations always keep their normal speed; the written pauses (self.wait) are skipped in a
+    scene that has cue words, since the cues set the pacing.
+    """
+
+    def setup(self):
+        fits = _json.load(open(FIT_FILE)) if os.path.exists(FIT_FILE) else {}
+        fit = fits.get(type(self).__name__, {}) if _os.environ.get("FIT") == "1" else {}
+        self.voice_seconds = fit.get("voice", 0.0)
+        self.cue_times = _cues.resolve(type(self).__name__, self.voice_seconds) if fit else {}
+        self.late = {}                                 # cue -> seconds the scene was behind it
+        if fit.get("audio") and _os.environ.get("FIT_DRY") != "1":
+            self.add_sound(fit["audio"])               # starts at 0 s, with the first frame
+
+    def wait(self, duration=1.0, **kwargs):
+        """A written pause. With the voice, a scene that has cue words skips these: the cue words
+        set the pacing. (The credits have no cue words, so they keep their pauses.)"""
+        if any(name != "end" for name in self.cue_times):
+            return
+        super().wait(duration, **kwargs)
+
+    def cue_time(self, name):
+        """When the cue word is spoken (seconds from the scene's start), or None in a normal render."""
+        return self.cue_times.get(name)
+
+    def cue(self, name):
+        """Wait until the cue word is spoken (does nothing in a normal render)."""
+        t = self.cue_time(name)
+        if t is None:
+            return
+        now = self.renderer.time
+        if t > now + 1e-3:
+            _Scene.wait(self, t - now)
+        elif now - t > 0.05:
+            self.late[name] = round(now - t, 2)
+
+    def tear_down(self):
+        if self.voice_seconds > self.renderer.time + 1e-3:   # hold the last frame until the voice ends
+            _Scene.wait(self, self.voice_seconds - self.renderer.time)
+        if _os.environ.get("FIT") == "1":              # report the timing for fit_voice.py
+            fits = _json.load(open(FIT_FILE))
+            fits.setdefault(type(self).__name__, {}).update(late=self.late, length=round(self.renderer.time, 2))
+            _json.dump(fits, open(FIT_FILE, "w"), indent=1)
+        super().tear_down()

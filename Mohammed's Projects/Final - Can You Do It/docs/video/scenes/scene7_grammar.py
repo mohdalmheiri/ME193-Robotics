@@ -25,7 +25,7 @@ import os
 from manim import (DOWN, LEFT, RED_C, RIGHT, UP, FadeIn, FadeOut, Indicate, Line, Rectangle, RoundedRectangle,
                    Scene, Text, Transform, VGroup, Write)
 
-from common import ACCENT, HIGHLIGHT, TEXT, background
+from common import FittedScene, ACCENT, HIGHLIGHT, TEXT, background
 from scene2_next_token import show
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -53,7 +53,7 @@ def bar_row(i, token, p, allowed):
     return VGroup(label, bar, pct)
 
 
-class Grammar(Scene):
+class Grammar(FittedScene):
     def construct(self):
         self.add(background())
         heading = Text("The grammar crosses out impossible tokens", font_size=40, color=TEXT).to_edge(UP, buff=0.3)
@@ -67,6 +67,7 @@ class Grammar(Scene):
         answer.move_to(box)
         two_note = Text(f"('two' → '2' was the model's own choice: {TWO['chosen_raw']:.1%})", font_size=20,
                         color=ACCENT).next_to(box, DOWN, buff=0.15)
+        self.cue("answer")
         self.play(FadeIn(message), FadeIn(box), FadeIn(answer), run_time=0.7)
         self.play(FadeIn(two_note), run_time=0.4)
         self.wait(0.8)
@@ -76,6 +77,7 @@ class Grammar(Scene):
         rows.next_to(two_note, DOWN, buff=0.45).shift(RIGHT * 0.3)
         title = Text("what the model wants next", font_size=24, color=TEXT)
         title.next_to(rows, UP, buff=0.15).align_to(rows, LEFT)
+        self.cue("wants")
         self.play(FadeOut(two_note), FadeIn(title), FadeIn(rows, lag_ratio=0.15), run_time=1.2)
         self.play(Indicate(rows[0], color=HIGHLIGHT, scale_factor=1.05), run_time=0.9)
         self.wait(0.6)
@@ -84,12 +86,14 @@ class Grammar(Scene):
         rule = Text(f"grammar: after a number, more digits or a space + cm | ft | in | s\n"
                     f"only {STEP['n_allowed']} of {VOCAB:,} tokens allowed here",
                     font_size=22, color=HIGHLIGHT, line_spacing=0.8).to_edge(DOWN, buff=0.35)
+        self.cue("rule")
         self.play(FadeIn(rule), run_time=0.6)
         crosses = VGroup()
         for row, t in zip(rows, STEP["raw_top"][:N]):
             if not t["allowed"]:
                 strike = Line(row.get_left() + LEFT * 0.1, row.get_right() + RIGHT * 0.1, color=RED_C, stroke_width=5)
                 crosses.add(strike)
+        self.cue("cross")
         self.play(*[FadeIn(c) for c in crosses], lag_ratio=0.25, run_time=1.4)
         self.wait(0.8)
 
@@ -99,6 +103,7 @@ class Grammar(Scene):
         dim = [VGroup(rows[i], c) for i, c in zip([i for i, t in enumerate(STEP["raw_top"][:N]) if not t["allowed"]],
                                                      crosses)]
         new_ft = bar_row(ft_i, " ft", ft_new, True).move_to(rows[ft_i], aligned_edge=LEFT)
+        self.cue("winner")
         self.play(*[d.animate.set_opacity(0.25) for d in dim], Transform(rows[ft_i], new_ft), run_time=1.3)
         shared = Text(f"shared out again: ft {STEP['chosen_raw']:.1%} → {ft_new:.1%}", font_size=24,
                       color=HIGHLIGHT).to_edge(DOWN, buff=0.5)
@@ -108,12 +113,15 @@ class Grammar(Scene):
         # the answer: always a command the pet can run
         done = Text(f"answer: {STEP['so_far']}{STEP['chosen']}", font=MONO, font_size=28, color=HIGHLIGHT)
         done.move_to(box).set_z_index(1)
+        self.cue("done")
         self.play(Transform(answer, done), run_time=0.7)
         end_note = Text(f"then ⟨end⟩ ({END['chosen_raw']:.1%})", font_size=20, color=ACCENT).next_to(box, RIGHT, buff=0.2)
         self.play(FadeIn(end_note), run_time=0.4)
         self.wait(0.6)
         python = Text("Python: 2 ft = 61 cm  →  capped at 50 cm (MAX_DRIVE_CM)", font_size=24, color=TEXT)
         python.to_edge(DOWN, buff=0.5)
+        self.cue("python")
         self.play(FadeOut(shared), FadeIn(python), run_time=0.6)
         self.wait(1.8)
+        self.cue("end")
         self.play(*[FadeOut(m) for m in self.mobjects if m is not self.mobjects[0]], run_time=0.6)
