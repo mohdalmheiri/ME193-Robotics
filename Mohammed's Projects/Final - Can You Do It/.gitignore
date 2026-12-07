@@ -32,3 +32,6 @@ docs/video/music/
 
 # Media for the Notion page (videos, photos, renders, stills); never in git
 notion_media/
+
+# Claude Code's instructions for this project: kept locally, not part of the graded repo
+CLAUDE.md

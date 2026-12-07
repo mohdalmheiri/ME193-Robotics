@@ -83,9 +83,9 @@ Broker `test.mosquitto.org`, **websockets on port 8080** (path `/mqtt`).
 
 ## Hardware
 
-- **UNO Q** (4 GB, four Cortex-A53 cores) with its built-in 8 x 13 LED matrix, powered from a power bank through an Arduino USB-C hub (or the laptop's USB-C while testing).
-- **Chassis:** 3D printed. The board sits on tape pads with a **6.5 mm gap behind it**, so the pads avoid the UNO Q's back connectors (they blocked the clip in the first test fit).
-- **Motion sensor:** an MPU-6050 on I2C, **taped (not glued) to the deck** on top of the robot. Its axes may be turned compared with before, so `IMU_AXES` in `settings.py` says which sensor axis points forward, left and up. It's checked each session, and the code refuses a mirror-image setting.
+- **UNO Q** (4 GB, four Cortex-A53 cores) with its built-in 8 x 13 LED matrix, powered by a power bank plugged straight into the UNO Q's USB-C port (the laptop's USB-C for deploys).
+- **Chassis:** 3D printed. The board sits on tape pads with a **6.5 mm gap behind it**, so the pads avoid the UNO Q's back connectors.
+- **Motion sensor:** an MPU-6050 on I2C, **taped flat in a seat on the rear motor strap**, pins forward. `IMU_AXES` in `settings.py` says which sensor axis points forward, left and up (`('-x', '-y', 'z')` for this mount, measured from three poses); the code refuses a mirror-image setting.
 - **Wheels:** two TT motors with wheels (no encoders) through a **Cytron Maker Drive**, one channel per wheel. The pins were chosen so no wires sit above the LED matrix:
 
 | Maker Drive | UNO Q | Role |
@@ -103,15 +103,15 @@ Broker `test.mosquitto.org`, **websockets on port 8080** (path `/mqtt`).
 | Motor does | brake | forward | backward | brake |
 
   Forward (direction LOW): the "on" part of each PWM pulse drives forward, so duty = speed. Backward (direction HIGH): the "on" part is a *brake* (high/high) and only the "off" part drives backward, so the sketch inverts the duty: **duty = 255 − speed**. With direction HIGH, duty 0 would mean *full speed backwards*. That's why every stop, including the watchdog's, sets **direction LOW and duty 0** together (low/low = brake). Python still just sends power from −255 to 255; only the sketch knows about this.
-- **Power warning:** two motors starting together can pull the board's 5 V down and reset it. Watch for that in the first motor test (board day, step 7).
-- **Light sensor:** a photoresistor + resistor as a voltage divider from **3.3 V** to A0 (the microcontroller's analog inputs read up to 3.3 V). It's off in `board_app/python/main.py` until wired, because an unconnected A0 can read "dark".
+- **Power:** two motors starting together could pull the board's 5 V down and reset it. Tested with both wheels on the floor from the power bank (2026-12-05): no resets of Linux or the microcontroller.
+- **Light sensor:** a photoresistor + resistor as a voltage divider from **3.3 V** to A0 (the microcontroller's analog inputs read up to 3.3 V). Not fitted on the final robot, so it's off in `board_app/python/main.py` (`LIGHT_SENSOR = False`): an unconnected A0 can read "dark".
 - **On the laptop:** all of this is simulated (`FakeMatrix`, `FakeIMU` replaying HW6, `SimRobot` + `FakeMotors`, `FakeLight`; `--dark` for darkness).
 
 ## Files
 
 ```
 Final - Can You Do It/
-├── README.md, CLAUDE.md, requirements.txt, .gitignore
+├── README.md, requirements.txt, .gitignore
 ├── models/                     the GGUF files (downloaded, not in git)
 ├── src/
 │   ├── pet.py                  run this: the Pet (MQTT, model step, faces, moves, stop flag)
@@ -165,13 +165,13 @@ In a second terminal: `python tests/send_command.py "drive forward two feet"` (c
 
 **Phone controller:** open `app/controller.html` in a phone browser (serve it from the laptop with `python -m http.server 8000` in `app/`, then `http://<laptop's address>:8000/controller.html` on the same Wi-Fi). It connects to the broker on 8081 (websockets with TLS, which browsers need), sends the same plain-text messages as `tests/send_command.py`, and shows the replies, the live status (the badge turns red "pet offline" from the pet's Last Will) and a preview of the matrix from the status's `frame`. The big red STOP sends "stop".
 
-**On the board:** follow [docs/board_day.md](docs/board_day.md): llama.cpp first, then the wheels (each alone, both, the watchdog, `CM_PER_S`, turns, `KP`). Deploy with **one command**, from the project folder: `python board_app/deploy_pet.py`. It builds `board_app_build/` (real files instead of the `src/` symlinks), removes leftover links on the board, then runs the ArduinoApps kit's own `deploy.py desk-pet`. The kit's `desk-pet` folder is a symlink to `board_app_build/`. Never deploy `board_app/` directly: over USB, the links arrive broken.
+**On the board:** first-time setup of a new board is in [docs/board_day.md](docs/board_day.md) (llama.cpp, then each wheel, the watchdog and the calibration). Deploy with **one command**, from the project folder: `python board_app/deploy_pet.py`. It builds `board_app_build/` (real files instead of the `src/` symlinks), removes leftover links on the board, then runs the ArduinoApps kit's own `deploy.py desk-pet`. The kit's `desk-pet` folder is a symlink to `board_app_build/`. Never deploy `board_app/` directly: over USB, the links arrive broken.
 
 **Demo version:** tag `v5-demo` (fallback `v4-demo`): `git checkout v5-demo`, then `python board_app/deploy_pet.py`. The demo checklist is [docs/demo_day.md](docs/demo_day.md).
 
 ## Tuning and notes
 
-All settings are in `src/settings.py`. The ones marked CALIBRATE there are measured on board day:
+All settings are in `src/settings.py`. The ones marked CALIBRATE there were measured on the assembled robot (`board_app/calibrate.py`, 2026-12-05):
 
 | Setting | Value | Meaning |
 |---|---|---|
@@ -184,7 +184,7 @@ All settings are in `src/settings.py`. The ones marked CALIBRATE there are measu
 
 ### Results (run 5, laptop, CPU only; laptop timings are not board timings)
 
-Driving is a **spec change** (your professor asked for it), so run 5 uses **v2** copies of the main and hard sets. They differ from the originals in exactly one row: "drive forward two feet" is now `drive: forward 2 ft` instead of `unknown`. Runs 1–4 are kept in `docs/run1/` … `docs/run4/`.
+Driving is a **spec change** (the professor asked for it), so run 5 uses **v2** copies of the main and hard sets. They differ from the originals in exactly one row: "drive forward two feet" is now `drive: forward 2 ft` instead of `unknown`. Runs 1–4 are kept in `docs/run1/` … `docs/run4/`.
 
 | Method | Main v2 (30) | Hard v2 (15) | IMU (10) | Drive (12) | Avg time (main) | Peak memory |
 |---|---|---|---|---|---|---|
@@ -269,8 +269,6 @@ Refused is calculated as 15 − right − asked − wrong. The base model was ke
 
 The dated build history is in [docs/lab_log.md](docs/lab_log.md).
 
-## Credits
+## Licenses
 
-- **The first wiring plan for the two wheels** (before the 3D-printed chassis) followed my teammate Luca's two-motor HW4 car ([Lucalo44/ME193-Code](https://github.com/Lucalo44/ME193-Code/tree/main/Door2Door)); details in the lab log (2026-12-02 and 2026-12-03).
-
-**Licenses:** Qwen2.5-0.5B-Instruct: Apache 2.0. Gemma 3 1B: the Gemma Terms of Use (from bartowski's copy; same license). llama.cpp: MIT. Model files are not in this repo; `src/download_models.py` fetches them.
+Qwen2.5-0.5B-Instruct: Apache 2.0. Gemma 3 1B: the Gemma Terms of Use (from bartowski's copy; same license). llama.cpp: MIT. Model files are not in this repo; `src/download_models.py` fetches them.
