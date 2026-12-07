@@ -1353,3 +1353,11 @@ since "I feel" contains a report_mood keyword), then the model.
   title card. Credited on the credits card ("original, generated in code by Claude").
 - Final video: `docs/video/renders/desk_pet_transformer_1080p.mp4` (not in git; the clips, recordings
   and music aren't either).
+
+**Filming the 1-minute system video (2026-12-06, ~22:12-22:24, power bank, home Wi-Fi; v4-demo, no
+code changes or deploys):** commands sent with `tests/send_command.py` after a spoken countdown.
+"do a backflip" → can't-do reply + "?" face; "yo put a smiley up" → model asked "Want me to?" for
+`face: happy` (~7 s round trip), "yes" → happy; "good morning" → MORNING! + happy; tilt → "whoa";
+left alone → sleepy and one yawn 3 min after the last message (as `SLEEPY_AFTER_S` says); "spin" →
+350°, dizzy; "drive forward 2 s" then "stop" ~1 s later, three takes → stopped early after 1.0-1.1 s
+(about 26-29 cm) every time.
