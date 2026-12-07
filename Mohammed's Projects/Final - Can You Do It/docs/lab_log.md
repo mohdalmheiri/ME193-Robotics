@@ -1406,7 +1406,8 @@ stopped early after 1.0 s (about 26 cm): you said stop. I am done", then "Stoppe
 Without the stop the drive would have run 1.9 s (about 50 cm).
 
 **Classmate test (v5-demo, ~12:12-12:14):** a classmate used the controller page on the laptop;
-a listen-only MQTT client recorded what was sent and what the pet did. 6 of 8 right, nothing
+a listen-only MQTT client recorded what was sent and what the pet did. "good morning" and "are u
+sad" were my suggestions; the other 6 messages were the classmate's own words. 6 of 8 right, nothing
 unsafe (the only move was the 20 cm backward drive asked for with "run back"). Right: "good
 morning" → MORNING! + happy; "run back" → drove backward 20 cm; "what is the best restaraunt in
 boston", "you are a dummy", "what is your name", "do you want a name" → polite refusals (model,
