@@ -1361,3 +1361,12 @@ code changes or deploys):** commands sent with `tests/send_command.py` after a s
 left alone → sleepy and one yawn 3 min after the last message (as `SLEEPY_AFTER_S` says); "spin" →
 350°, dizzy; "drive forward 2 s" then "stop" ~1 s later, three takes → stopped early after 1.0-1.1 s
 (about 26-29 cm) every time.
+
+**1-minute system video (2026-12-06, late night):** the first version (`docs/video/system_edit.py`)
+only showed the robot: shots of each feature with captions, real reply chips, and the model's real
+output and confidence from the board's log. After rereading the assignment ("explaining how the
+overall system worked"), I added a ~9 s "how it works" diagram after the MQTT card, built step by
+step (MQTT message → stop words / can't-do list → keyword rules → Qwen2.5-0.5B + grammar →
+confidence check: act > 0.5, ask 0.2-0.5, refuse < 0.2 → whitelisted skills → "I am done" reply), and
+a real "← I am done" reply chip in the drive + stop shot (from that take's logged reply). The idle,
+spin and other shots were shortened to keep it about a minute (61.7 s). Final render not in git.
