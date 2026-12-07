@@ -35,3 +35,6 @@ notion_media/
 
 # Claude Code's instructions for this project: kept locally, not part of the graded repo
 CLAUDE.md
+
+# STEP/STL files written by cad/desk_pet_cad.py (the print files are in cad/print_files/)
+cad/out/

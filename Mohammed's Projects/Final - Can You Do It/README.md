@@ -84,7 +84,7 @@ Broker `test.mosquitto.org`, **websockets on port 8080** (path `/mqtt`).
 ## Hardware
 
 - **UNO Q** (4 GB, four Cortex-A53 cores) with its built-in 8 x 13 LED matrix, powered by a power bank plugged straight into the UNO Q's USB-C port (the laptop's USB-C for deploys).
-- **Chassis:** 3D printed. The board sits on tape pads with a **6.5 mm gap behind it**, so the pads avoid the UNO Q's back connectors.
+- **Chassis:** 3D printed (see CAD below). The UNO Q stands upright on a ledge in the base, held by printed spacer ribs behind it (a **6.5 mm gap**, with the ribs clear of its two back connectors) and a screwed-down clip over its top edge. Nothing is taped or glued to the board.
 - **Motion sensor:** an MPU-6050 on I2C, **taped flat in a seat on the rear motor strap**, pins forward. `IMU_AXES` in `settings.py` says which sensor axis points forward, left and up (`('-x', '-y', 'z')` for this mount, measured from three poses); the code refuses a mirror-image setting.
 - **Wheels:** two TT motors with wheels (no encoders) through a **Cytron Maker Drive**, one channel per wheel. The pins were chosen so no wires sit above the LED matrix:
 
@@ -106,12 +106,39 @@ Broker `test.mosquitto.org`, **websockets on port 8080** (path `/mqtt`).
 - **Power:** two motors starting together could pull the board's 5 V down and reset it. Tested with both wheels on the floor from the power bank (2026-12-05): no resets of Linux or the microcontroller.
 - **Light sensor:** a photoresistor + resistor as a voltage divider from **3.3 V** to A0 (the microcontroller's analog inputs read up to 3.3 V). Not fitted on the final robot, so it's off in `board_app/python/main.py` (`LIGHT_SENSOR = False`): an unconnected A0 can read "dark".
 - **On the laptop:** all of this is simulated (`FakeMatrix`, `FakeIMU` replaying HW6, `SimRobot` + `FakeMotors`, `FakeLight`; `--dark` for darkness).
+- **Wiring diagram:** [cad/wiring_diagram.png](cad/wiring_diagram.png) (every jumper, with a checklist and the order to plug things in).
+
+### CAD
+
+A round "mochi" shell on a two-wheeled base, modeled in code with CadQuery
+([cad/desk_pet_cad.py](cad/desk_pet_cad.py): every size is a named setting at the top, so a
+part that prints a little off is fixed by changing one number and re-running it). Onshape
+copy: [desk pet CAD](https://cad.onshape.com/documents/df543c4cc40f28ff95f799e9).
+Printed in **PLA**. The screws are M3: **3.0 mm** holes where a screw threads into the
+plastic, 3.4 mm where it passes through.
+
+| Part (`cad/print_files/`) | What it is |
+|---|---|
+| `base.stl` | the round plate: motor cradles, the stand that holds the UNO Q upright behind the face (ledge, spacer ribs clear of its back connectors, side finger), deck pillars, shell screw holes, wire holes |
+| `deck.stl` | the shelf above the motors: power bank cradle and the Maker Drive slot, with velcro strap slots |
+| `clamp.stl` | two straps that screw down over both motors (print one file); the rear strap carries the MPU-6050 seat |
+| `board_clip.stl` | screws onto the stand's top beam; a 1 mm lip hooks over the UNO Q's top edge |
+| `shell.stl` | the body: face window, wheel arches, a side hatch for the power bank's button, a USB-C opening for the power cable |
+| `visor.stl` | the curved black face panel around the window (two pegs, a little glue) |
+| `antenna.stl` | print 2: ball-tipped antennas that press into the top of the shell |
+| `skid_front.stl`, `skid_rear.stl` | ball skids under the plate; the front one touches the floor, the rear sits 2 mm up and only catches the robot if it tips back |
+
+The base prints flat with no supports; the shell and visor print standing up, as oriented
+in the files; the skids print flat end down. To regenerate the parts: `pip install cadquery`,
+then `python cad/desk_pet_cad.py` (writes STEP and STL files to `cad/out/`, not in git).
 
 ## Files
 
 ```
 Final - Can You Do It/
 ├── README.md, requirements.txt, .gitignore
+├── cad/                        desk_pet_cad.py (the parts, in CadQuery), print_files/ (9 STLs),
+│                               wiring_diagram.png
 ├── models/                     the GGUF files (downloaded, not in git)
 ├── src/
 │   ├── pet.py                  run this: the Pet (MQTT, model step, faces, moves, stop flag)
