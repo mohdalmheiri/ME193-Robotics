@@ -259,6 +259,9 @@ def understand(message, translator, pending, args, client, now=None, on_thinking
         # "stop" always works the same way in every mode: keyword rules, no model.
         set_state(understood_as="stop")
         return Decision(command="stop")
+    if message.strip().lower() == "/status":
+        # A status request: reply with the same JSON as the status topic, no model.
+        return Decision(reply=status_json(), confused=False)
     if baseline.is_cant_do(message):
         # Physically impossible for a two-wheeled pet ("do a backflip"): refuse at
         # once, in every mode, before the rules or the model can guess something close.

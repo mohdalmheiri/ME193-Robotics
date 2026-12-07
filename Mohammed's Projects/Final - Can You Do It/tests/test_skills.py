@@ -267,6 +267,12 @@ class TestUnderstand(unittest.TestCase):
         model = FakeTranslator("face: sad", 0.99)        # would give a different answer
         self.assertEqual(self.run_understand("clear", model).command, "clear")
 
+    def test_status_request_is_answered_without_the_model(self):
+        decision = self.run_understand("/status", FakeTranslator("face: sad", 0.99))
+        self.assertIsNone(decision.command)                 # nothing runs, the model's answer is ignored
+        self.assertEqual(json.loads(decision.reply).keys(), pet.pet_state.keys())
+        self.assertFalse(decision.confused)                 # no confused face
+
     def test_confident_answer_runs(self):
         decision = self.run_understand("smile!", FakeTranslator("face: happy", 0.9))
         self.assertEqual((decision.command, decision.pending), ("face: happy", None))
