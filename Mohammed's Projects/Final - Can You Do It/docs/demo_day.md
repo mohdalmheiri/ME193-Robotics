@@ -6,6 +6,11 @@ the night before is what gets demoed. Before that last night: calibration done
 (`board_app/calibrate.py`), `WHEELS = True` deployed, the desk pet is the power-up app, and
 one full run of this list.
 
+**Demo version: tag `v5-demo`** (`v4-demo` plus a rule that answers "/status" on the cmd topic
+with the status JSON, without the model). Deployed and checked on the board 2026-12-07.
+**Fallback: `v4-demo`**: if v5 misbehaves before the freeze, `git checkout v4-demo`, run
+`python board_app/deploy_pet.py`, then `git checkout main`.
+
 ## Bring
 
 Board on the chassis, charged power bank and its cable, phone, laptop (backup controller),
