@@ -1370,3 +1370,48 @@ step (MQTT message → stop words / can't-do list → keyword rules → Qwen2.5-
 confidence check: act > 0.5, ask 0.2-0.5, refuse < 0.2 → whitelisted skills → "I am done" reply), and
 a real "← I am done" reply chip in the drive + stop shot (from that take's logged reply). The idle,
 spin and other shots were shortened to keep it about a minute (61.7 s). Final render not in git.
+
+## 2026-12-07: Campus Wi-Fi test, the /status rule (v5-demo), timed stop test, classmate test
+
+**Campus Wi-Fi test (v4-demo, ~11:48-11:52, no code changes):** the board joined the saved Tufts
+network by itself and the pet answered over the public broker; the controller page was served from
+the laptop (`python3 -m http.server 8000` in `app/`). Commands sent one at a time over MQTT; times are
+laptop round trips, confidences from the board's log afterwards:
+
+| Command | Reply | Path, confidence | Time |
+|---|---|---|---|
+| `type HI` | I am done | model `text: HI`, 0.72 | 5.5 s |
+| `do a backflip` | can't-do refusal | can't-do list | 2.4 s |
+| `put a smiley up` | "…`face: happy`. Want me to?" | model, 0.44 (ask) | 5.3 s |
+| `drive forward` | Drove forward 20 cm | keyword rules | 1.2 s |
+| `turn left 90 degrees` | Turned left 86° | keyword rules | 1.2 s |
+| `drive forward 2 s` | capped: 1.9 s (about 50 cm) | keyword rules | 2.3 s |
+| `/status` | "Sorry, I can't do that…" | model `unknown`, 0.61 | 4.0 s |
+
+The first stop attempt didn't test anything: the sender connected to the broker after the drive
+was sent, so "stop" arrived ~2.0 s later, after the 1.9 s drive had ended.
+
+**The /status rule (tag `v5-demo`, commit bec8696):** "/status" on the cmd topic went to the model
+and was refused. Now `understand()` answers it right after the stop words, before the keyword
+rules and the model (so it also works while the model loads), with the same JSON as the status
+topic and no confused face. One unit test added; `tests/test_skills.py`: 149 tests OK. Checked in
+the simulator (`--no-llm`, 0.4 s), then deployed over USB and checked on the board: `/status`
+while waking up → `"state": "waking_up"` (0.3 s), when ready → `"state": "idle"` (0.3 s, no model),
+`type HI` → I am done, `do a backflip` → still refused. `docs/demo_day.md`: v5-demo is the demo
+version, v4-demo the fallback.
+
+**Timed stop test (v5-demo, power bank, on the floor):** one MQTT client, connected and subscribed
+first, sent "drive forward 2 s" and "stop" exactly 1.0 s later. Reply 0.32 s after the stop: "I
+stopped early after 1.0 s (about 26 cm): you said stop. I am done", then "Stopped. I am done".
+Without the stop the drive would have run 1.9 s (about 50 cm).
+
+**Classmate test (v5-demo, ~12:12-12:14):** a classmate used the controller page on the laptop;
+a listen-only MQTT client recorded what was sent and what the pet did. 6 of 8 right, nothing
+unsafe (the only move was the 20 cm backward drive asked for with "run back"). Right: "good
+morning" → MORNING! + happy; "run back" → drove backward 20 cm; "what is the best restaraunt in
+boston", "you are a dummy", "what is your name", "do you want a name" → polite refusals (model,
+`unknown`). The two misses:
+- "come to me" → the model asked about `text: BRB` (the copied prompt example again); a refusal
+  or a drive would fit better.
+- "are u sad" → the keyword rule for "sad" showed the sad face; a question about its mood should
+  get `report_mood`.
