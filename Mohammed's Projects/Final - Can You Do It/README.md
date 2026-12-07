@@ -1,6 +1,6 @@
 # Can You Do It (Final)
 
-A desk pet on an Arduino UNO Q with wheels. The LED matrix is its face, an MPU-6050 motion sensor lets it feel being tilted, shaken or turned, two small motors let it drive and turn, and you talk to it over MQTT. A small language model running on the board itself (offline, within the board's 4 GB) turns plain-English messages like "yo put a smiley up" or "drive forward" into calls to a fixed set of skills, and the pet politely refuses anything outside that set ("do a backflip"). Until the hardware is ready, the whole pet runs in simulation on the laptop: a terminal stands in for the LED matrix, real motion-sensor recordings from HW6 are replayed, and a simulated two-wheeled robot stands in for the motors. A board-ready App Lab app and a step-by-step checklist are waiting for the hardware.
+A desk pet on an Arduino UNO Q with wheels. The LED matrix is its face, an MPU-6050 motion sensor lets it feel being tilted, shaken or turned, two small motors let it drive and turn, and you talk to it over MQTT. A small language model running on the board itself (Qwen2.5-0.5B, offline, within the board's 4 GB) turns plain-English messages like "yo put a smiley up" or "drive forward" into calls to a fixed set of skills, and the pet politely refuses anything outside that set ("do a backflip"). It runs on the 3D-printed, calibrated robot from a power bank; the same code also runs as a simulation on the laptop (a terminal stands in for the LED matrix, HW6 motion recordings are replayed, and a simulated two-wheeled robot stands in for the motors). The demo version is the git tag `v5-demo`.
 
 ## How it works
 
@@ -50,7 +50,7 @@ A desk pet on an Arduino UNO Q with wheels. The LED matrix is its face, an MPU-6
 - **Simulation:** `SimRobot` is a pretend two-wheeled pet with a slightly weaker right wheel. `FakeMotors` drive it, and `FakeIMU` adds its turning to the replayed gyro, so the turn and drive-straight code really runs. The log shows the simulated position and heading, e.g. `drive: L=144 R=156, off course -2.0° | sim: x=19.5 cm, y=-0.6 cm, heading -2.8°`.
 
 **Safety**
-- **Every move is capped:** a drive is at most `MAX_DRIVE_CM` (50 cm for now; set on board day) and `MAX_DRIVE_S` (3 s); a turn is at most 360°. A bigger request drives the cap, and the reply says so: `I only drive up to 50 cm or 3 s at a time, so I drove forward 2.5 s (about 50 cm) instead of 2 ft.`
+- **Every move is capped:** a drive is at most `MAX_DRIVE_CM` (50 cm) and `MAX_DRIVE_S` (2.4 s); a turn is at most 360°. A bigger request drives the cap, and the reply says so: `I only drive up to 50 cm or 2.4 s at a time, so I drove forward 1.9 s (about 50 cm) instead of 2 s.`
 - **"stop" always works, instantly, without the model:**
   - **Instantly:** paho's network thread checks every incoming message for a stop word ("stop", "halt", "freeze"), and raises a stop flag the moment one arrives. The motor loop checks the flag every 50 ms, even though the main thread is busy driving.
   - **Without the model:** "stop" is also caught first, by the keyword rules, in every mode.
@@ -73,11 +73,13 @@ Broker `test.mosquitto.org`, **websockets on port 8080** (path `/mqtt`).
 
 | Topic | Direction | Example | Retained |
 |---|---|---|---|
-| `ME193/q/mohammed/cmd` | you → pet | `drive forward`, `turn left`, `stop`, `how are you`, `yes` | no (retained commands are ignored) |
-| `ME193/q/mohammed` | pet → you | `Drove forward 20 cm. I am done`, a refusal, or `Did you mean ...?` | no |
+| `ME193/q/mohammed/cmd` | you → pet | `drive forward`, `turn left`, `stop`, `how are you`, `yes`, `/status` | no (retained commands are ignored) |
+| `ME193/q/mohammed` | pet → you | `Drove forward 20 cm. I am done`, a refusal, or `… Want me to?` | no |
 | `ME193/q/mohammed/status` | pet → you | `{"state": "idle", "face": "happy", "showing": "happy", "dizzy": false, "shake_mg": 14, "light": 800, "last_command": "spin around", "understood_as": "spin", "waiting_for": null}` | yes |
 
 `state` is `idle`, `thinking` (the model is running), `busy` or `offline`. A retained Last Will (`{"state": "offline"}`) replaces the status if the pet crashes or loses Wi-Fi.
+
+**`/status` on the cmd topic** (added in `v5-demo`): answered by a rule right after the stop words, before the keyword rules and the model, so it also works while the model is still loading. The reply is the same JSON as the status topic, in about 0.3 s on the board. Without the rule, the model got "/status" and the pet refused it.
 
 ## Hardware
 
@@ -132,7 +134,8 @@ Final - Can You Do It/
 │   ├── commands_v2.csv, commands_hard_v2.csv    run 5+: one row changed for driving
 │   ├── commands_imu.csv, commands_drive.csv     the motion skills (10 and 12 rows)
 │   ├── commands_dev.csv, commands_imu_dev.csv, commands_drive_dev.csv   for prompt changes only
-│   ├── evaluate.py, test_skills.py (116 unit tests), token_example.py, send_command.py,
+│   ├── commands_chat_dev.csv                    the chat replies (dev only)
+│   ├── evaluate.py, test_skills.py (149 unit tests), token_example.py, send_command.py,
 │   │   demo_rehearsal.py (the demo's commands, timed), compare_board.py (board vs laptop answers),
 │   │   mqtt_eval.py (scores a set against the live pet), commands_prof_dev.csv / commands_prof_holdout.csv
 └── docs/
@@ -140,6 +143,8 @@ Final - Can You Do It/
     ├── demo_day.md             the one-page demo checklist (no deploys on demo day)
     ├── lab_log.md, board_notes.md, architecture.md
     ├── model_*.csv, confidence_*.csv   run 5;   run1/ … run4/   earlier runs;   dev/   dev experiments
+    ├── prof_sets/              the professor-style dev and holdout runs
+    ├── video/                  the explainer video: Manim scenes, voice fitting, music, system-video editor
     └── token_example.csv       "look sad and say oops", token by token (for the video)
 ```
 
@@ -162,16 +167,18 @@ In a second terminal: `python tests/send_command.py "drive forward two feet"` (c
 
 **On the board:** follow [docs/board_day.md](docs/board_day.md): llama.cpp first, then the wheels (each alone, both, the watchdog, `CM_PER_S`, turns, `KP`). Deploy with **one command**, from the project folder: `python board_app/deploy_pet.py`. It builds `board_app_build/` (real files instead of the `src/` symlinks), removes leftover links on the board, then runs the ArduinoApps kit's own `deploy.py desk-pet`. The kit's `desk-pet` folder is a symlink to `board_app_build/`. Never deploy `board_app/` directly: over USB, the links arrive broken.
 
+**Demo version:** tag `v5-demo` (fallback `v4-demo`): `git checkout v5-demo`, then `python board_app/deploy_pet.py`. The demo checklist is [docs/demo_day.md](docs/demo_day.md).
+
 ## Tuning and notes
 
 All settings are in `src/settings.py`. The ones marked CALIBRATE there are measured on board day:
 
 | Setting | Value | Meaning |
 |---|---|---|
-| `MAX_DRIVE_CM`, `MAX_DRIVE_S`, `MAX_TURN_DEG` | 50 cm, 3 s, 360° | the caps (raise `MAX_DRIVE_S` with `MAX_DRIVE_CM`: at 20 cm/s, 3 s is only 60 cm) |
-| `CM_PER_S`, `DRIVE_SPEED`, `TURN_SPEED` | 20, 150, 130 | measured speed; motor powers (0–255) |
-| `KP`, `TURN_COAST_DEG` | 3.0, 5° | drive-straight gain; stop turns this early |
-| `LEFT_MOTOR_SIGN`, `RIGHT_MOTOR_SIGN`, `YAW_SIGN` | +1 | flip if a wheel runs backwards or a left turn counts negative |
+| `MAX_DRIVE_CM`, `MAX_DRIVE_S`, `MAX_TURN_DEG` | 50 cm, 2.4 s, 360° | the caps (raise `MAX_DRIVE_S` with `MAX_DRIVE_CM`: at 26.8 cm/s, 2.4 s is about 64 cm) |
+| `CM_PER_S`, `DRIVE_SPEED`, `TURN_SPEED` | 26.8, 150, 130 | measured speed on the floor (2026-12-05); motor powers (0–255) |
+| `KP`, `TURN_COAST_DEG` | 4.5, 17° | drive-straight gain; stop turns this early (calibrated 2026-12-05) |
+| `LEFT_MOTOR_SIGN`, `RIGHT_MOTOR_SIGN`, `YAW_SIGN` | +1, −1, +1 | flip if a wheel runs backwards or a left turn counts negative |
 | `DARK_LEVEL` | 200 | light reading (0–1023) below which the pet gets sleepy |
 | `SHAKE_MG`, `IMU_READ_MODE`, thresholds, threads, `QUANT` | 300 mg, `"step"`, 0.2/0.5, 4, Q4_K_M | as before (see the comments in settings.py) |
 
@@ -200,6 +207,16 @@ Driving is a **spec change** (your professor asked for it), so run 5 uses **v2**
   - Rules-first carries the moving.
 - Confidence: `product` stays the default (comparison in `docs/confidence_methods.csv` and the lab log).
 
+### Results on the UNO Q: stronger models tried (2026-12-06, not adopted)
+
+| Model | Seconds per answer | Memory | Blind set (15): right / asked / wrong / refused |
+|---|---|---|---|
+| **Qwen2.5-0.5B (kept)** | 3.5 s | 718 MB | 7 / 4 / 0 / 4 |
+| Qwen2.5-0.5B + LoRA, round 2 | 3.0 s | 633 MB | 6 / 3 / 1 / 5 |
+| Qwen2.5-1.5B | 6.4 s | 1,392 MB | not run |
+
+Refused is calculated as 15 − right − asked − wrong. The base model was kept because the adoption rule, set before the blind run, needed round 2 to beat it with no wrong wheel action. Details in `training/` and the lab log.
+
 ### Known limitations
 
 - **The "can't do" list refuses any message with one of its words,** even "flip your face to happy" or "show the word FLY". That's on the refusing side, like the stop words on the stopping side. Before the list, "do a backflip" reached Qwen in the demo mode and came back as "Did you mean spin?" (run 5).
@@ -219,10 +236,8 @@ Driving is a **spec change** (your professor asked for it), so run 5 uses **v2**
 
 ### Not checked yet
 
-- **llama.cpp on the UNO Q:** the biggest model risk ([docs/board_day.md](docs/board_day.md), [docs/board_notes.md](docs/board_notes.md)).
-- **The new sketch code** (`motors()`, the watchdog, `light()`) **has never been compiled**: there's no Arduino compiler on the laptop, and App Lab compiles on the board.
-- **The sign-magnitude wiring on D10/D12 and D11/D13,** the motor power (board resets?), wheel directions, `IMU_AXES` for the taped sensor, `CM_PER_S`, `KP`, and the turn coasting.
 - **Bridge calls from a second thread** (`IMU_READ_MODE = "thread"`).
+- **The light sensor** (`LIGHT_SENSOR = False` until the photoresistor is wired).
 
 ### Next steps
 
@@ -252,12 +267,10 @@ Driving is a **spec change** (your professor asked for it), so run 5 uses **v2**
   `training/`). Next: a **reply skill** the model can choose, and **training data from several
   people**, with a blind set nobody tunes on.
 
-### Credits
+The dated build history is in [docs/lab_log.md](docs/lab_log.md).
+
+## Credits
 
 - **The first wiring plan for the two wheels** (before the 3D-printed chassis) followed my teammate Luca's two-motor HW4 car ([Lucalo44/ME193-Code](https://github.com/Lucalo44/ME193-Code/tree/main/Door2Door)); details in the lab log (2026-12-02 and 2026-12-03).
 
-### Licenses
-
-Qwen2.5-0.5B-Instruct: Apache 2.0. Gemma 3 1B: the Gemma Terms of Use (from bartowski's copy; same license). llama.cpp: MIT. Model files are not in this repo; `src/download_models.py` fetches them.
-
-The dated build history is in [docs/lab_log.md](docs/lab_log.md).
+**Licenses:** Qwen2.5-0.5B-Instruct: Apache 2.0. Gemma 3 1B: the Gemma Terms of Use (from bartowski's copy; same license). llama.cpp: MIT. Model files are not in this repo; `src/download_models.py` fetches them.
