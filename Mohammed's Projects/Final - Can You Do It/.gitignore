@@ -27,3 +27,6 @@ docs/video/fit.json
 docs/video/clips/
 docs/video/opening/
 docs/video/music/
+
+# Media for the Notion page (videos, photos, renders, stills); never in git
+notion_media/
