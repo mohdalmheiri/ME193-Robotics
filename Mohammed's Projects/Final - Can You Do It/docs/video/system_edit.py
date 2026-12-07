@@ -48,28 +48,28 @@ DESK = (40, 960, 400, 1060)     # a patch of white desk, for matching the colour
 # chips / replies / info: (text, clip time it appears) -> shown once the footage reaches that moment.
 # --------------------------------------------------------------------------------------------
 SHOTS = [
-    dict(name="1 wake-up", beats=8, pieces=[
+    dict(name="1 wake-up", beats=7, pieces=[
             ("clip", "shot01", 2.6, 4.1, 1.0),                                 # plugging in the battery
             ("clip", "shot01", 58.0, 94.0, 16.0, "×16  (the model loads)"),     # sleepy face while it loads
-            ("clip", "shot01", 96.4, 99.33, 1.0)],                             # the real wake-up blink -> happy
-         zoom=[(0, 1.0, 960, 540), (4.1, 1.0, 960, 540), (6.2, 2.1, *FACE)],
-         caption=("Meet my desk pet", 4.4)),
+            ("clip", "shot01", 96.92, 99.0, 1.0)],                             # the real wake-up blink -> happy
+         zoom=[(0, 1.0, 960, 540), (3.75, 1.0, 960, 540), (5.6, 2.1, *FACE)],
+         caption=("Meet my desk pet", 3.9)),
     dict(name="2 title card", beats=4, card="mqtt", dissolve=0.25),
+    dict(name="2b how it works", beats=11, card="flow"),
     dict(name="3 drive", beats=4, pieces=[("clip", "shot03", 10.8, 14.133, 1.0)], dissolve=0.25),
-    dict(name="4 backflip", beats=6, pieces=[
-            ("clip", "shot04", 1.9, 4.2, 1.0), ("hold", "shot04", 4.2, 1.0), ("clip", "shot04", 4.2, 5.9, 1.0)],
+    dict(name="4 backflip", beats=5, pieces=[
+            ("clip", "shot04", 1.9, 4.2, 1.0), ("hold", "shot04", 4.2, 0.7), ("clip", "shot04", 4.2, 5.37, 1.0)],
          zoom=[(0, 1.0, 960, 540), (1.0, 1.0, 960, 540), (2.0, 2.3, *FACE)],
          caption=("It knows what it can't do", 2.3),
          chips=[("do a backflip", 2.0)],
          replies=[("I can't do that: I'm a little pet on two wheels, with no arms, legs or wings.", 3.3)]),
-    dict(name="5 thinking -> HELLO", beats=8, pieces=[
-            ("clip", "shot05", 10.2, 14.1, 1.5, "×1.5"), ("clip", "shot05", 14.35, 17.4, 1.0),
-            ("clip", "shot05", 17.4, 18.42, 1.0)],
+    dict(name="5 thinking -> HELLO", beats=7, pieces=[
+            ("clip", "shot05", 10.2, 14.1, 1.5, "×1.5"), ("clip", "shot05", 14.35, 17.58, 1.0)],
          zoom=[(0, 1.25, 925, 820), (2.5, 1.25, 925, 820), (3.1, 2.2, 925, 820)],
          caption=("A small language model thinks on the robot", 0.6),
          info=[("message", "type HELLO", 10.0), ("model", "text: HELLO", 13.9),
                ("confidence", "0.80", 13.9), ("on the robot", "≈ 4 s", 13.9)]),
-    dict(name="6 smiley -> asks -> yes", beats=10, split=True, pieces=[("clip", "shot06", 3.5, 16.0, 1.5, "×1.5")],
+    dict(name="6 smiley -> asks -> yes", beats=9, split=True, pieces=[("clip", "shot06", 3.8, 15.8, 1.6, "×1.6")],
          caption=("Unsure? It asks first", 0.4),
          chat=[("you", "yo put a smiley up", 4.0),
                ("note", "the model thinks on the robot …", 4.5),
@@ -77,7 +77,7 @@ SHOTS = [
                ("pet", "I'm not sure I can do that. The closest thing I can do is \"face: happy\". Want me to?", 7.6),
                ("you", "yes", 14.0),
                ("pet", "I am done", 15.0)]),
-    dict(name="7 spin", beats=5, pieces=[("clip", "shot07", 8.2, 12.367, 1.0)], chips=[("spin", 8.0)]),
+    dict(name="7 spin", beats=3, pieces=[("clip", "shot07", 8.4, 12.15, 1.5, "×1.5")], chips=[("spin", 8.0)]),
     dict(name="8 good morning", beats=5, pieces=[("clip", "shot08", 4.6, 8.767, 1.0)],
          zoom=[(0, 1.0, 960, 540), (0.3, 1.0, 960, 540), (1.3, 2.3, *FACE)],
          caption=("It chats back", 1.0), chips=[("good morning", 4.0)]),
@@ -90,14 +90,13 @@ SHOTS = [
     dict(name="10 drive + stop", beats=5, pieces=[("clip", "shot10", 7.5, 11.667, 1.0)],
          caption=("Stop always wins", 1.6),
          chips=[("drive forward 2 s", 8.0), ("stop", 9.0)],
-         replies=[("I stopped early after 1.1 s (about 29 cm): you said stop.", 10.0)]),
-    dict(name="11 glances + yawn", beats=7, pieces=[
-            ("clip", "shot11", 15.3, 16.3, 1.0),                               # a glance
-            ("clip", "shot11", 16.3, 89.5, 40.0, "×40"),                       # left alone
-            ("clip", "shot11", 89.5, 90.9, 1.0), ("hold", "shot11", 90.9, 0.5),  # the yawn, held at its widest
-            ("clip", "shot11", 90.9, 92.0, 1.0)],
-         zoom=[(0, 1.6, *FACE), (2.83, 1.6, *FACE), (3.6, 2.4, *FACE)]),
-    dict(name="12 end card", beats=5, card="end", dissolve=0.25),
+         replies=[("I stopped early after 1.1 s (about 29 cm): you said stop.", 10.0)],
+         done=10.0),                                       # the same logged reply ends "I am done"
+    dict(name="11 glances + yawn", beats=4, pieces=[
+            ("clip", "shot11", 16.3, 89.6, 50.0, "×50"),                       # left alone (glances included)
+            ("clip", "shot11", 89.6, 91.47, 1.0)],                             # the yawn
+         zoom=[(0, 1.6, *FACE), (1.47, 1.6, *FACE), (2.2, 2.4, *FACE)]),
+    dict(name="12 end card", beats=4, card="end", dissolve=0.25),
 ]
 
 
@@ -280,6 +279,15 @@ def chips_and_replies(dr, layer, shot, src_t):
             for i, line in enumerate(lines):
                 d.text((box[0] + pad, box[1] + pad + i * lh), line, font=fr, fill=WHITE)
             y = box[3] + 10 * dr.s
+    if "done" in shot and src_t >= shot["done"]:          # the reply's last words, as a chip
+        label = "← I am done"
+        f = dr.font("mono", 28)
+        tw, th = dr.text_size(label, f)
+        pad = 12 * dr.s
+        box = (50 * dr.s, y, 50 * dr.s + tw + 2 * pad, y + th + 2 * pad)
+        dr.panel(layer, box, outline=(110, 220, 120))
+        ImageDraw.Draw(layer).text((box[0] + pad, box[1] + pad - f.getbbox(label)[1]), label, font=f,
+                                   fill=(110, 220, 120))
 
 
 def info_box(dr, layer, shot, src_t):
@@ -351,6 +359,76 @@ def led_face(dr, layer, key, centre, gap):
         d.ellipse([x - r, y - r, x + r, y + r], fill=(LED_ON if b == "1" else LED_OFF) + (255,))
 
 
+FLOW = [  # (title, detail) - the pet's real order of checks (demo mode: --llm qwen --rules-first)
+    ("MQTT message", "from the phone or laptop page"),
+    ("Stop words · can't-do list", "\"stop\" halts the wheels at once · \"backflip\" gets a polite no"),
+    ("Keyword rules", "\"spin\", \"drive forward 2 s\", \"good morning\" … match? skip the model"),
+    ("Small LLM + grammar", "Qwen2.5-0.5B on the UNO Q · the grammar allows only whitelisted commands"),
+    ("Confidence check", None),                                       # drawn as three coloured chips
+    ("Skills (the whitelist)", "drive · turn · spin · face · text · tilt from the IMU …"),
+    ("Reply over MQTT", "\"I am done\"  (or the question / refusal)"),
+]
+
+
+def flow(dr, img, t):
+    """The "how it works" diagram, one step per beat, then a dot runs down the whole chain."""
+    s = dr.s
+    d = ImageDraw.Draw(img)
+    tf = dr.font("serif", 46)
+    d.text((70 * s, 46 * s), "How it works", font=tf, fill=WHITE)
+    x0, bw, bh, gap = 230 * s, 1150 * s, 104 * s, 30 * s     # wide enough for the longest detail line
+    y0 = 150 * s
+    fb, fd = dr.font("serif", 36), dr.font("mono", 21)
+    shown = int(t / BEAT) + 1                              # one more box every beat
+    centres = []
+    for i, (title, detail) in enumerate(FLOW):
+        y = y0 + i * (bh + gap)
+        centres.append((x0 + bw / 2, y, y + bh))
+        if i >= shown:
+            continue
+        k = ease((t - i * BEAT) / 0.25)
+        outline = LED_ON if i not in (3,) else YELLOW      # the model step in yellow, like the explainer
+        dr.panel(img, (x0, y, x0 + bw, y + bh), alpha=int(255 * k), outline=outline)
+        d.text((x0 + 26 * s, y + 14 * s), f"{i + 1}  {title}", font=fb, fill=WHITE)
+        if detail:
+            d.text((x0 + 62 * s, y + 64 * s), detail, font=fd, fill=ACCENT)
+        else:                                              # the three outcomes, with the real thresholds
+            cx = x0 + 62 * s
+            for label, col in [("act  > 0.5", (110, 220, 120)), ("ask first  0.2 – 0.5", (255, 176, 0)),
+                               ("refuse  < 0.2", (235, 90, 90))]:
+                lw = dr.text_size(label, fd)[0]
+                d.rounded_rectangle([cx, y + 58 * s, cx + lw + 24 * s, y + 92 * s], 8 * s, outline=col,
+                                    width=max(1, round(2 * s)))
+                d.text((cx + 12 * s, y + 62 * s), label, font=fd, fill=col)
+                cx += lw + 50 * s
+        if i:                                              # the arrow from the box above
+            ax = x0 + bw / 2
+            d.line([(ax, y - gap + 4 * s), (ax, y - 6 * s)], fill=LED_ON, width=max(1, round(3 * s)))
+            d.polygon([(ax, y - 2 * s), (ax - 9 * s, y - 14 * s), (ax + 9 * s, y - 14 * s)], fill=LED_ON)
+    # the shortcut: a keyword rule that matches goes straight to the skills (no model call)
+    if shown > 6:
+        k = ease((t - 6 * BEAT) / 0.4)
+        xr = x0 + bw + 70 * s
+        _, a0, a1 = centres[2]
+        _, b0, b1 = centres[5]
+        ya, yb = (a0 + a1) / 2, (b0 + b1) / 2
+        col = tuple(int(c * k + n * (1 - k)) for c, n in zip(LED_ON, NAVY))
+        w = max(1, round(3 * s))
+        d.line([(x0 + bw, ya), (xr, ya), (xr, yb), (x0 + bw + 14 * s, yb)], fill=col, width=w)
+        d.polygon([(x0 + bw, yb), (x0 + bw + 14 * s, yb - 9 * s), (x0 + bw + 14 * s, yb + 9 * s)], fill=col)
+        lf = dr.font("serif", 26)
+        for j, line in enumerate(["rule matched:", "no model needed"]):
+            d.text((xr + 18 * s, (ya + yb) / 2 - 30 * s + j * 32 * s), line, font=lf, fill=col)
+    # a message travelling down the chain
+    if t > 7.6:
+        p = ease((t - 7.6) / 1.4)
+        _, top, _ = centres[0]
+        _, _, bottom = centres[-1]
+        yy = top + (bottom - top) * p
+        r = 11 * s
+        d.ellipse([x0 - 40 * s - r, yy - r, x0 - 40 * s + r, yy + r], fill=YELLOW)
+
+
 def card(dr, kind, t, length):
     img = dr.bg.copy()
     d = ImageDraw.Draw(img)
@@ -386,6 +464,8 @@ def card(dr, kind, t, length):
                     lf = dr.font("mono", 20)
                     lw = dr.text_size(label, lf)[0]
                     d.text(((ax0 + ax1 - lw) / 2, yy + (-32 * s if not back else 10 * s)), label, font=lf, fill=ACCENT)
+    elif kind == "flow":
+        flow(dr, img, t)
     else:                                                  # the end card
         led_face(dr, img, "happy", (dr.w / 2, 330 * s), 34 * s)
         for text, kind_, size, y, col in [("Desk Pet", "serif", 110, 520, WHITE),
