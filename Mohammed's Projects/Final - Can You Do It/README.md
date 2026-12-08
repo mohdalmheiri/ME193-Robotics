@@ -115,7 +115,9 @@ A round "mochi" shell on a two-wheeled base, modeled in code with CadQuery
 part that prints a little off is fixed by changing one number and re-running it). Onshape
 copy: [desk pet CAD](https://cad.onshape.com/documents/df543c4cc40f28ff95f799e9).
 Printed in **PLA**. The screws are M3: **3.0 mm** holes where a screw threads into the
-plastic, 3.4 mm where it passes through.
+plastic, 3.4 mm where it passes through. The assembly drawing
+[cad/drawing_ME193-DP-001.png](cad/drawing_ME193-DP-001.png) (ME193-DP-001, rev A, scale 1:2)
+shows the outside: the shell is 144 mm across and 113 mm tall (without the antennas).
 
 | Part (`cad/print_files/`) | What it is |
 |---|---|
@@ -138,7 +140,7 @@ then `python cad/desk_pet_cad.py` (writes STEP and STL files to `cad/out/`, not 
 Final - Can You Do It/
 ├── README.md, requirements.txt, .gitignore
 ├── cad/                        desk_pet_cad.py (the parts, in CadQuery), print_files/ (9 STLs),
-│                               wiring_diagram.png
+│                               wiring_diagram.png, drawing_ME193-DP-001.png (assembly drawing)
 ├── models/                     the GGUF files (downloaded, not in git)
 ├── src/
 │   ├── pet.py                  run this: the Pet (MQTT, model step, faces, moves, stop flag)

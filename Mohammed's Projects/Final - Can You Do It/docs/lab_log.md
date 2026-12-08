@@ -1416,3 +1416,16 @@ boston", "you are a dummy", "what is your name", "do you want a name" → polite
   or a drive would fit better.
 - "are u sad" → the keyword rule for "sad" showed the sad face; a question about its mood should
   get `report_mood`.
+
+## 2026-12-08: Demo day
+
+**Check before the demo (v5-demo, on a table, campus Wi-Fi, MQTT only, no code changes):** the
+pet was already idle (`/status` answered in 0.3 s). 12 of 12 commands right, each ending "I am
+done": type HELLO (model, 7.3 s with the scrolling), face: dizzy, face: confused, clear (0.3 s
+each), good morning (MORNING! + happy), I passed my exam (YAY! + happy), I'm tired (REST UP +
+sleepy), what is your yaw (`report_imu`, 0.3 s), do a backflip (can't-do refusal, 2.3 s), drive
+backward 10 cm ("Drove backward 10 cm", 0.8 s), turn right ("Turned right 100°"), spin ("Whee! I
+spun around (365°)"). "turn right" landed at 100° by the gyro on the table instead of 90°,
+within the known 15-28° coast spread (the turns were calibrated on the floor).
+
+**The demo:** it worked live in class on Dec 8.
